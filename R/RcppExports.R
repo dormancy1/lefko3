@@ -5259,7 +5259,8 @@ sf_create <- function(sizes, stagenames = NULL, sizesb = NULL, sizesc = NULL, re
 #' @return A data frame with the following variables:
 #' \item{rowid}{A string identifier term, equal to the monitoring occasion in
 #' time \emph{t} and the stage index.}
-#' \item{stageindex}{The stageframe index of the stage. Only output if
+#' \item{stageindex}{The stageframe index of the stage. If historical, then the
+#' stageframe index of the stage in time \emph{t}. Only output if
 #' \code{check_stage = TRUE}.}
 #' \item{stage}{The name of each stage, or \code{NA}. Only output if
 #' \code{check_stage = TRUE}.}

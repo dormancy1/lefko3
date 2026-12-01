@@ -1,3 +1,10 @@
+# lefko3 6.7.5 (20XX-XX-XX)
+
+## BUG FIXES
+
+* Issue with output formatting leading to errors under certain circumstances
+  involving historical MPMs fixed in function actualstage3().
+  
 # lefko3 6.7.4 (2026-11-26)
 
 ## USER VISIBLE CHANGES

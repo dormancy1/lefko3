@@ -2622,7 +2622,8 @@ Rcpp::List sf_create (NumericVector sizes,
 //' @return A data frame with the following variables:
 //' \item{rowid}{A string identifier term, equal to the monitoring occasion in
 //' time \emph{t} and the stage index.}
-//' \item{stageindex}{The stageframe index of the stage. Only output if
+//' \item{stageindex}{The stageframe index of the stage. If historical, then the
+//' stageframe index of the stage in time \emph{t}. Only output if
 //' \code{check_stage = TRUE}.}
 //' \item{stage}{The name of each stage, or \code{NA}. Only output if
 //' \code{check_stage = TRUE}.}
@@ -3251,6 +3252,10 @@ List actualstage3(RObject data, bool check_stage = true, bool check_age = false,
                   transfer_remove_stage_num_t1a(internal_counter_t1a) = i;
                   internal_counter_t1a++;
                 }
+              } else {
+                // t1_allow = "none": remove this stage at t-1 as well
+                transfer_remove_stage_num_t1a(internal_counter_t1a) = i;
+                internal_counter_t1a++;
               }
             }
           }
@@ -3400,18 +3405,21 @@ List actualstage3(RObject data, bool check_stage = true, bool check_age = false,
     } else {
       IntegerVector first_years = rep(all_years(0), num_stages * num_stages_t1a);
       CharacterVector first_stages2 = clone(all_stages);
+      IntegerVector stage2_indices = as<IntegerVector>(wrap(all_stageindices));
+      IntegerVector first_indices = clone(stage2_indices);
       
-      CharacterVector first_stages1_short (num_stages_t1a);
+      CharacterVector first_stages1_short (num_stages);
       CharacterVector first_stages1;
       
       for (int i = 0; i < num_stages_t1a; i++) {
-        for (int j = 0; j < num_stages_t1a; j++) {
+        for (int j = 0; j < num_stages; j++) {
           first_stages1_short(j) = all_stages_t1a(i);
         }
         
         if (i > 0) {
           first_stages1 = concat_str(first_stages1, first_stages1_short);
           first_stages2 = concat_str(first_stages2, all_stages);
+          first_indices = concat_int(first_indices, stage2_indices);
         } else {
           first_stages1 = clone(first_stages1_short);
         }
@@ -3419,6 +3427,7 @@ List actualstage3(RObject data, bool check_stage = true, bool check_age = false,
       
       CharacterVector new_first_stages1 = clone(first_stages1);
       CharacterVector new_first_stages2 = clone(first_stages2);
+      IntegerVector new_first_indices = clone(first_indices);
       
       for (int i = 1; i < years_num; i++) {
         IntegerVector next_years = rep(all_years(i), num_stages * num_stages_t1a);
@@ -3426,12 +3435,14 @@ List actualstage3(RObject data, bool check_stage = true, bool check_age = false,
         
         new_first_stages1 = concat_str(new_first_stages1, first_stages1);
         new_first_stages2 = concat_str(new_first_stages2, first_stages2);
+        new_first_indices = concat_int(new_first_indices, first_indices);
       }
       
       new_year = first_years;
       
       new_stage2 = new_first_stages2;
       new_stage1 = new_first_stages1;
+      new_stageindex = new_first_indices;
     }
     
   } else if (!check_stage && check_age) {

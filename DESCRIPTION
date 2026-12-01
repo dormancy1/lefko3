@@ -1,7 +1,7 @@
 Package: lefko3
 Type: Package
 Title: Historical and Ahistorical Population Projection Matrix Analysis
-Version: 6.7.4
+Version: 6.7.4.9000
 Date: 2026-11-26
 Authors@R: c(person(given = "Richard P.", family = "Shefferson",
              email = "cdorm@g.ecc.u-tokyo.ac.jp", role = c("aut", "cre"),
@@ -26,4 +26,4 @@ BugReports: https://github.com/dormancy1/lefko3/issues
 Suggests: knitr, popbio, rmarkdown, Rcompadre
 VignetteBuilder: knitr
 NeedsCompilation: yes
-Config/roxygen2/version: 8.1.1
+Config/roxygen2/version: 8.1.2
