@@ -2,6 +2,11 @@
 
 ## BUG FIXES
 
+* Start vector now resets in stochastic runs of f_projection3() when sparse
+  matrices are used.
+  
+* Start densities are now reset properly in stochastic runs of f_projection3().
+  
 * Issue with output formatting leading to errors under certain circumstances
   involving historical MPMs fixed in function actualstage3().
   

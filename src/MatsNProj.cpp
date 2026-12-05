@@ -7422,6 +7422,8 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
   
   if (sparse_switch == 0 || format == 5) {
     for (int rep = 0; rep < nreps; rep++) {
+      usable_densities.fill(1.0);
+      
       Rvecmat.zeros();
       popproj.zeros();
       wpopproj.zeros();
@@ -7746,10 +7748,15 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
     arma::sp_mat theseventhgrandson_sp(theseventhgrandson);
     
     for (int rep = 0; rep < nreps; rep++) {
+      usable_densities.fill(1.0);
+      
       Rvecmat.zeros();
       popproj.zeros();
       wpopproj.zeros();
       vpopproj.zeros();
+      
+      theseventhson_sp = arma::sp_mat(startvec);
+      theseventhgrandson_sp = arma::sp_mat(startvec.as_row());
       
       popproj.col(0) = startvec;
       Rvecmat(0) = sum(startvec);
