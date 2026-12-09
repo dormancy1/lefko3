@@ -1696,12 +1696,36 @@ namespace LefkoUtils {
           bool current_int_class1 = col1Vector.hasAttribute("levels");
           if (current_int_class1) {
             CharacterVector col1lvls = col1Vector.attr("levels");
-            CharacterVector col2lvls = col2Vector.attr("levels");
+            CharacterVector col2lvls = col2Vector.hasAttribute("levels") ?
+              as<CharacterVector>(col2Vector.attr("levels")) : CharacterVector(0);
             
-            CharacterVector col_mergedLevels = LefkoUtils::concat_str(col1lvls, col2lvls);
-            CharacterVector unique_levels = unique(col_mergedLevels);
+            // Merged levels: those of col1 in their original order, then any
+            // new levels of col2
+            std::vector<std::string> merged_levels =
+              as<std::vector<std::string> >(col1lvls);
+            IntegerVector col2_recode (col2lvls.length());
+            for (int l2 = 0; l2 < static_cast<int>(col2lvls.length()); l2++) {
+              std::string lvl = as<std::string>(col2lvls(l2));
+              int found_at {-1};
+              for (int l1 = 0; l1 < static_cast<int>(merged_levels.size()); l1++) {
+                if (merged_levels[l1] == lvl) { found_at = l1; break; }
+              }
+              if (found_at < 0) {
+                merged_levels.push_back(lvl);
+                found_at = static_cast<int>(merged_levels.size()) - 1;
+              }
+              col2_recode(l2) = found_at + 1;
+            }
             
-            combinedCol.attr("levels") = unique_levels;
+            // Recode col2's integer codes to the merged levels
+            for (int r2 = 0; r2 < nrows2; r2++) {
+              int code = col2Vector(r2);
+              if (code != NA_INTEGER && code >= 1 && code <= col2lvls.length()) {
+                combinedCol(nrows1 + r2) = col2_recode(code - 1);
+              }
+            }
+            
+            combinedCol.attr("levels") = wrap(merged_levels);
             combinedCol.attr("class") = "factor";
           }
           out_df(i) = combinedCol;

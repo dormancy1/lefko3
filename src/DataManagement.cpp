@@ -5778,7 +5778,7 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
   bool by_indiv_bool {true};
   bool prop_size_bool {true};
   bool max_limit_bool {false};
-  bool rename_bool {false};
+  bool rename_bool {true};
   int reps_true {100};
   int default_sample_set {100};
   int individ_if_renamed {1};
@@ -6202,6 +6202,7 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
             // Rcout << "bootstrap3 D1" << endl;
             
             for (int i = 0; i < reps_true; i++) {
+              individ_if_renamed = 1; // new IDs run 1.._withineachreplicate
               DataFrame new_sampled_data_frame;
               for (int j = 0; j < total_poppatches; j++) {
                 arma::uvec current_poppatch_rows = find(poppatch_by_row == j);
@@ -6241,24 +6242,20 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
                   
                   if (j == 0 && k == 0) {
                     new_sampled_data_frame = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    CharacterVector current_individ = as<CharacterVector>(new_sampled_data_frame(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
+                      // Replace the column
+                      new_sampled_data_frame[indivcol_int] = IntegerVector(new_sampled_data_frame.nrows(), individ_if_renamed);
                     }
                     individ_if_renamed++;
                     
                     hfv_list(i) = clone(new_sampled_data_frame);
                   } else {
                     DataFrame new_sampled_data_frame_next = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    CharacterVector current_individ = as<CharacterVector>(new_sampled_data_frame_next(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
+                      // Replace the column
+                      new_sampled_data_frame_next[indivcol_int] = IntegerVector(new_sampled_data_frame_next.nrows(), individ_if_renamed);
                     }
                     individ_if_renamed++;
                     
@@ -6272,6 +6269,7 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
             // Rcout << "bootstrap3 D2" << endl;
             
             for (int i = 0; i < reps_true; i++) {
+              individ_if_renamed = 1;  // new IDs run 1..N within each replicate
               DataFrame new_sampled_data_frame;
               for (int j = 0; j < total_pops; j++) {
                 arma::uvec current_pop_rows = find(pop_by_row == j);
@@ -6311,24 +6309,19 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
                   
                   if (j == 0 && k == 0) {
                     new_sampled_data_frame = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
-                    }
+                      // Replace the column
+                      new_sampled_data_frame[indivcol_int] = IntegerVector(new_sampled_data_frame.nrows(), individ_if_renamed);                    }
                     individ_if_renamed++;
                     
                     hfv_list(i) = clone(new_sampled_data_frame);
                   } else {
                     DataFrame new_sampled_data_frame_next = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame_next(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
+                      // Replace the column
+                      new_sampled_data_frame_next[indivcol_int] = IntegerVector(new_sampled_data_frame_next.nrows(), individ_if_renamed);
                     }
                     individ_if_renamed++;
                     
@@ -6341,6 +6334,7 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
             }
           } else {
             for (int i = 0; i < reps_true; i++) {
+              individ_if_renamed = 1;  // new IDs run 1..N within each replicate
               DataFrame new_sampled_data_frame;
               StringVector current_indiv_selection = individuals_allrows_str;
               
@@ -6363,24 +6357,20 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
                 
                 if (k == 0) {
                   new_sampled_data_frame = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                  IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame(indivcol_int));
                   
                   if (rename_bool) {
-                    for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                      current_individ(new_sel) = individ_if_renamed;
-                    }
+                    // Replace the column
+                    new_sampled_data_frame[indivcol_int] = IntegerVector(new_sampled_data_frame.nrows(), individ_if_renamed);
                   }
                   individ_if_renamed++;
                   
                   hfv_list(i) = clone(new_sampled_data_frame);
                 } else {
                   DataFrame new_sampled_data_frame_next = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                  IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame_next(indivcol_int));
                   
                   if (rename_bool) {
-                    for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                      current_individ(new_sel) = individ_if_renamed;
-                    }
+                    // Replace the column
+                    new_sampled_data_frame_next[indivcol_int] = IntegerVector(new_sampled_data_frame_next.nrows(), individ_if_renamed);
                   }
                   individ_if_renamed++;
                   
@@ -6404,6 +6394,7 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
             }
             
             for (int i = 0; i < reps_true; i++) {
+              individ_if_renamed = 1;  // new IDs run 1..N within each replicate
               DataFrame new_sampled_data_frame;
               for (int j = 0; j < total_poppatches; j++) {
                 arma::uvec current_poppatch_rows = find(poppatch_by_row == j);
@@ -6444,24 +6435,20 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
                   
                   if (j == 0 && k == 0) {
                     new_sampled_data_frame = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
+                      // Replace the column
+                      new_sampled_data_frame[indivcol_int] = IntegerVector(new_sampled_data_frame.nrows(), individ_if_renamed);
                     }
                     individ_if_renamed++;
                     
                     hfv_list(i) = clone(new_sampled_data_frame);
                   } else {
                     DataFrame new_sampled_data_frame_next = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame_next(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
+                      // Replace the column
+                      new_sampled_data_frame_next[indivcol_int] = IntegerVector(new_sampled_data_frame_next.nrows(), individ_if_renamed);
                     }
                     individ_if_renamed++;
                     
@@ -6474,7 +6461,9 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
             }
           } else if (by_pop_bool) {
             for (int i = 0; i < reps_true; i++) {
+              individ_if_renamed = 1;  // new IDs run 1..N within each replicate
               DataFrame new_sampled_data_frame;
+              
               for (int j = 0; j < total_pops; j++) {
                 arma::uvec current_pop_rows = find(pop_by_row == j);
                 int found_indivs_selection = static_cast<int>(current_pop_rows.n_elem);
@@ -6514,24 +6503,20 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
                   
                   if (j == 0 && k == 0) {
                     new_sampled_data_frame = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
+                      // Replace the column
+                      new_sampled_data_frame[indivcol_int] = IntegerVector(new_sampled_data_frame.nrows(), individ_if_renamed);
                     }
                     individ_if_renamed++;
                     
                     hfv_list(i) = clone(new_sampled_data_frame);
                   } else {
                     DataFrame new_sampled_data_frame_next = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                    IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame_next(indivcol_int));
                     
                     if (rename_bool) {
-                      for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                        current_individ(new_sel) = individ_if_renamed;
-                      }
+                      // Replace the column
+                      new_sampled_data_frame_next[indivcol_int] = IntegerVector(new_sampled_data_frame_next.nrows(), individ_if_renamed);
                     }
                     individ_if_renamed++;
                     
@@ -6543,6 +6528,7 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
             }
           } else {
             for (int i = 0; i < reps_true; i++) {
+              individ_if_renamed = 1;  // new IDs run 1..N within each replicate
               DataFrame new_sampled_data_frame;
               StringVector current_indiv_selection = individuals_allrows_str;
               
@@ -6565,24 +6551,20 @@ Rcpp::List bootstrap3(RObject data, Nullable<RObject> by_pop = R_NilValue,
                 
                 if (k == 0) {
                   new_sampled_data_frame = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                  IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame(indivcol_int));
                   
                   if (rename_bool) {
-                    for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                      current_individ(new_sel) = individ_if_renamed;
-                    }
+                    // Replace the column
+                    new_sampled_data_frame[indivcol_int] = IntegerVector(new_sampled_data_frame.nrows(), individ_if_renamed);
                   }
                   individ_if_renamed++;
                   
                   hfv_list(i) = clone(new_sampled_data_frame);
                 } else {
                   DataFrame new_sampled_data_frame_next = LefkoUtils::df_subset_byrow(true_data, found_rows_for_indiv);
-                  IntegerVector current_individ = as<IntegerVector>(new_sampled_data_frame_next(indivcol_int));
                   
                   if (rename_bool) {
-                    for (int new_sel = 0; new_sel < static_cast<int>(current_individ.length()); new_sel++) {
-                      current_individ(new_sel) = individ_if_renamed;
-                    }
+                    // Replace the column
+                    new_sampled_data_frame_next[indivcol_int] = IntegerVector(new_sampled_data_frame_next.nrows(), individ_if_renamed);
                   }
                   individ_if_renamed++;
                   

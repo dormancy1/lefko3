@@ -155,6 +155,11 @@
 #' distribution should be zero-truncated. Only applies to the Poisson and
 #' negative binomial distributions. Defaults to \code{FALSE}. Cannot be
 #' \code{TRUE} if \code{fec.zero = TRUE}.
+#' @param zi.random A logical value indicating whether to set the zero-inflation
+#' component of a zero-inflated model to include the same random terms as the
+#' conditional count component. If \code{FALSE}, the zero-inflation component
+#' includes only the fixed terms of the count component, which often fits more
+#' reliably when data are limited. Defaults to \code{TRUE}.
 #' @param patch.as.random If set to \code{TRUE} and \code{approach = "mixed"},
 #' then \code{patch} is included as a random factor. If set to \code{FALSE} and
 #' \code{approach = "glm"}, then \code{patch} is included as a fixed factor. All
@@ -300,7 +305,7 @@
 #' Defaults to \code{TRUE}.
 #' @param data_out A logical value indicating whether to append all subsetted
 #' datasets used in model building and selection to the output. Defaults to
-#' \code{FALSE}.
+#' \code{TRUE}.
 #' @param quiet May be a logical value, or any one of the strings \code{"yes"},
 #' \code{"no"}, or \code{"partial"}. If set to \code{TRUE} or \code{"yes"}, then
 #' model building and selection will proceed with most warnings and diagnostic
@@ -321,8 +326,9 @@
 #' elements corresponding to the model tables for each of these vital rates, in
 #' order, followed by a data frame showing the order and names of variables used
 #' in modeling, followed by a single character element denoting the criterion
-#' used for model selection, and ending on a data frame with quality control
-#' data:
+#' used for model selection, followed by a data frame with quality control
+#' information, and ending with a list of data subsets used to estimate all
+#' vital rate models. These elements are defined as follows:
 #' 
 #' \item{survival_model}{Best-fit model of the binomial probability of survival
 #' from occasion \emph{t} to occasion \emph{t}+1. Defaults to \code{1}.}
@@ -400,8 +406,8 @@
 #' transitions used to model that vital rate, 4) parameter distribution used to
 #' model the vital rate, and 5) accuracy of model, given as detailed in Notes
 #' section.}
-#' \item{subdata}{An optional list of data frames, each of which is the data
-#' frame used to develop each model in the \code{lefkoMod} object, in order.}
+#' \item{subdata}{A list of data frames, each of which is the data frame used to
+#' develop each model in the \code{lefkoMod} object, in order.}
 #' 
 #' @section Notes:
 #' When \code{modelsearch()} is called, it first trims the dataset down to just
@@ -616,7 +622,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   sizedist = "gaussian", sizebdist = NA, sizecdist = NA, fecdist = "gaussian",
   size.zero = FALSE, sizeb.zero = FALSE, sizec.zero = FALSE, size.trunc = FALSE,
   sizeb.trunc = FALSE, sizec.trunc = FALSE, fec.zero = FALSE, fec.trunc = FALSE,
-  patch.as.random = TRUE, year.as.random = TRUE, juvestimate = NA,
+  zi.random = TRUE, patch.as.random = TRUE, year.as.random = TRUE, juvestimate = NA,
   juvsize = FALSE, jsize.zero = FALSE, jsizeb.zero = FALSE, jsizec.zero = FALSE,
   jsize.trunc = FALSE, jsizeb.trunc = FALSE, jsizec.trunc = FALSE, fectime = 2,
   censor = NA, age = NA, test.age = FALSE, indcova = NA, indcovb = NA,
@@ -625,7 +631,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   test.indcovc = FALSE, annucova = NA, annucovb = NA, annucovc = NA,
   test.annucova = FALSE, test.annucovb = FALSE, test.annucovc = FALSE,
   test.group = FALSE, show.model.tables = TRUE, global.only = FALSE,
-  accuracy = TRUE, data_out = FALSE, quiet = FALSE) {
+  accuracy = TRUE, data_out = TRUE, quiet = FALSE) {
   
   censor1 <- censor2 <- censor3 <- subdata <- NULL
   surv.data <- obs.data <- size.data <- repst.data <- fec.data <- NULL
@@ -652,6 +658,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   surv.sole <- obs.sole <- size.sole <- sizeb.sole <- sizec.sole <- 0
   repst.sole <- fec.sole <- juvsurv.sole <- juvobs.sole <- juvsize.sole <- 0
   juvsizeb.sole <- juvsizec.sole <- juvrepst.sole <- juvmatst.sole <- 0
+  
+  if (length(zi.random) != 1 || !is.logical(zi.random) || is.na(zi.random)) {
+    stop("Option zi.random must be TRUE or FALSE.", call. = FALSE)
+  }
   
   # Random vars: indiv, year, patch, inda, indb, indc
   ran_vars <- c("none", "none", "none", "none", "none", "none") 
@@ -1993,7 +2003,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           alt_nocovsformula = formulae$nocovs.alternate$full.surv.model,
           alt_glmformula = formulae$glm.alternate$full.surv.model,
           extra_fac = extra_factors[1], noterms = nosurvterms, null_model = FALSE,
-          random_cats = ran_vars, sole_indivs = surv.sole)
+          random_cats = ran_vars, sole_indivs = surv.sole, zi.random = zi.random)
         
         surv.global.model <- surv.global.list$model
         surv.ind <- surv.global.list$ind
@@ -2062,7 +2072,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           alt_nocovsformula = formulae$nocovs.alternate$full.obs.model,
           alt_glmformula = formulae$glm.alternate$full.obs.model,
           extra_fac = extra_factors[2], noterms = noobsterms, null_model = FALSE,
-          random_cats = ran_vars, sole_indivs = obs.sole)
+          random_cats = ran_vars, sole_indivs = obs.sole, zi.random = zi.random)
         
         obs.global.model <- obs.global.list$model
         obs.ind <- obs.global.list$ind
@@ -2166,7 +2176,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.size.model,
         alt_glmformula = formulae$glm.alternate$full.size.model,
         extra_fac = extra_factors[3], noterms = nosizeterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = size.sole)
+        random_cats = ran_vars, sole_indivs = size.sole, zi.random = zi.random)
       
       size.global.model <- size.global.list$model
       size.ind <- size.global.list$ind
@@ -2237,7 +2247,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.sizeb.model,
         alt_glmformula = formulae$glm.alternate$full.sizeb.model,
         extra_fac = extra_factors[4], noterms = nosizebterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = sizeb.sole)
+        random_cats = ran_vars, sole_indivs = sizeb.sole, zi.random = zi.random)
       
       sizeb.global.model <- sizeb.global.list$model
       sizeb.ind <- sizeb.global.list$ind
@@ -2308,7 +2318,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.sizec.model,
         alt_glmformula = formulae$glm.alternate$full.sizec.model,
         extra_fac = extra_factors[5], noterms = nosizecterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = sizec.sole)
+        random_cats = ran_vars, sole_indivs = sizec.sole, zi.random = zi.random)
       
       sizec.global.model <- sizec.global.list$model
       sizec.ind <- sizec.global.list$ind
@@ -2366,7 +2376,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           alt_nocovsformula = formulae$nocovs.alternate$full.repst.model,
           alt_glmformula = formulae$glm.alternate$full.repst.model,
           extra_fac = extra_factors[6], noterms = norepstterms, null_model = FALSE,
-          random_cats = ran_vars, sole_indivs = repst.sole)
+          random_cats = ran_vars, sole_indivs = repst.sole, zi.random = zi.random)
         
         repst.global.model <- repst.global.list$model
         repst.ind <- repst.global.list$ind
@@ -2473,7 +2483,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.fec.model,
         alt_glmformula = formulae$glm.alternate$full.fec.model,
         extra_fac = extra_factors[7], noterms = nofecterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = fec.sole)
+        random_cats = ran_vars, sole_indivs = fec.sole, zi.random = zi.random)
       
       fec.global.model <- fec.global.list$model
       fec.ind <- fec.global.list$ind
@@ -2610,7 +2620,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.surv.model,
             alt_glmformula = formulae$glm.alternate$juv.surv.model,
             extra_fac = extra_factors[8], noterms = nojsurvterms, null_model = FALSE,
-            random_cats = ran_vars, sole_indivs = juvsurv.sole)
+            random_cats = ran_vars, sole_indivs = juvsurv.sole, zi.random = zi.random)
           
           juv.surv.global.model <- juv.surv.global.list$model
           juvsurv.ind <- juv.surv.global.list$ind
@@ -2676,7 +2686,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
               alt_nocovsformula = formulae$nocovs.alternate$juv.matst.model,
               alt_glmformula = formulae$glm.alternate$juv.matst.model,
               extra_fac = extra_factors[14], noterms = nojmatstterms, null_model = FALSE,
-              random_cats = ran_vars, sole_indivs = juvmatst.sole)
+              random_cats = ran_vars, sole_indivs = juvmatst.sole, zi.random = zi.random)
             
             juv.matst.global.model <- juv.matst.global.list$model
             juvmatst.ind <- juv.matst.global.list$ind
@@ -2768,7 +2778,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.obs.model,
             alt_glmformula = formulae$glm.alternate$juv.obs.model,
             extra_fac = extra_factors[9], noterms = nojobsterms, null_model = FALSE,
-            random_cats = ran_vars, sole_indivs = juvobs.sole)
+            random_cats = ran_vars, sole_indivs = juvobs.sole, zi.random = zi.random)
           
           juv.obs.global.model <- juv.obs.global.list$model
           juvobs.ind <- juv.obs.global.list$ind
@@ -2885,7 +2895,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.size.model,
             alt_glmformula = formulae$glm.alternate$juv.size.model,
             extra_fac = extra_factors[10], noterms = nojsizeterms, null_model = TRUE,
-            random_cats = ran_vars, sole_indivs = juvsize.sole)
+            random_cats = ran_vars, sole_indivs = juvsize.sole, zi.random = zi.random)
           
           juv.size.global.model <- juv.size.global.list$model
           juvsize.ind <- juv.size.global.list$ind
@@ -2962,7 +2972,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.sizeb.model,
             alt_glmformula = formulae$glm.alternate$juv.sizeb.model,
             extra_fac = extra_factors[11], noterms = nojsizebterms, null_model = TRUE,
-            random_cats = ran_vars, sole_indivs = juvsizeb.sole)
+            random_cats = ran_vars, sole_indivs = juvsizeb.sole, zi.random = zi.random)
           
           juv.sizeb.global.model <- juv.sizeb.global.list$model
           juvsizeb.ind <- juv.sizeb.global.list$ind
@@ -3040,7 +3050,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.sizec.model,
             alt_glmformula = formulae$glm.alternate$juv.sizec.model,
             extra_fac = extra_factors[12], noterms = nojsizecterms, null_model = TRUE,
-            random_cats = ran_vars, sole_indivs = juvsizec.sole)
+            random_cats = ran_vars, sole_indivs = juvsizec.sole, zi.random = zi.random)
           
           juv.sizec.global.model <- juv.sizec.global.list$model
           juvsizec.ind <- juv.sizec.global.list$ind
@@ -3139,7 +3149,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.repst.model,
             alt_glmformula = formulae$glm.alternate$juv.repst.model,
             extra_fac = extra_factors[13], noterms = nojrepstterms, null_model = FALSE,
-            random_cats = ran_vars, sole_indivs = juvrepst.sole)
+            random_cats = ran_vars, sole_indivs = juvrepst.sole, zi.random = zi.random)
           
           juv.repst.global.model <- juv.repst.global.list$model
           juvrepst.ind <- juv.repst.global.list$ind
@@ -3233,7 +3243,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         juv_maturity_table = juvmatst.table, paramnames = formulae$main$paramnames, 
         criterion = bestfit, qc = qcoutput)
     } else {
-      subdata <- list(surv.data = surv.data, obs,data = obs.data,
+      subdata <- list(surv.data = surv.data, obs.data = obs.data,
         size.data = size.data, sizeb.data = sizeb.data, sizec.data = sizec.data,
         repst.data = repst.data, fec.data = fec.data, juvsurv.data = juvsurv.data,
         juvobs.data = juvobs.data, juvsize.data = juvsize.data,
@@ -3266,6 +3276,126 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     class(full.output) <- "lefkoModList"
   }
   return(full.output)
+}
+
+#' One-Sided Formula of the Fixed Terms of a Model Formula
+#' 
+#' Function \code{.fixed_part_formula()} takes a model formula written as a
+#' character string and returns a one-sided formula holding only its fixed
+#' terms, for use as the zero-inflation formula when \code{zi.random = FALSE}.
+#' 
+#' @name .fixed_part_formula
+#' 
+#' @param usedformula The formula, as a character string.
+#' 
+#' @return A one-sided formula, \code{~ 1} if there are no fixed terms.
+#' 
+#' @keywords internal
+#' @noRd
+.fixed_part_formula <- function(usedformula) {
+  rhs <- paste(strsplit(usedformula, "~", fixed = TRUE)[[1]][-1], collapse = "~")
+  chars <- strsplit(rhs, "")[[1]]
+  depth <- 0
+  tokens <- character(0)
+  current <- ""
+  for (ch in chars) {
+    if (ch == "(") depth <- depth + 1
+    if (ch == ")") depth <- depth - 1
+    if (ch == "+" && depth == 0) {
+      tokens <- c(tokens, trimws(current))
+      current <- ""
+    } else {
+      current <- paste0(current, ch)
+    }
+  }
+  tokens <- c(tokens, trimws(current))
+  fixed <- tokens[tokens != "" & !grepl("|", tokens, fixed = TRUE)]
+  if (length(fixed) == 0) fixed <- "1"
+  stats::as.formula(paste("~", paste(fixed, collapse = " + ")))
+}
+
+#' Remove Invariant Fixed Terms From a Model Formula
+#' 
+#' Function \code{.drop_invariant_terms()} takes a model formula written as a
+#' character string by \code{.stovokor()}, and removes every fixed term that
+#' involves a variable taking only one value (ignoring \code{NA}s) in the data
+#' subset to be modeled. Interaction terms involving such a variable are
+#' removed as well. Random terms, written as \code{(1 | x)}, are left
+#' unchanged, and the remaining terms keep their original text and order, so
+#' that the term corrections used by \code{.headmaster_ritual()} still match.
+#' 
+#' @name .drop_invariant_terms
+#' 
+#' @param usedformula The formula, as a character string, or \code{"none"} or
+#' \code{NA}.
+#' @param subdata The data subset used to estimate the vital rate.
+#' 
+#' @return A list with elements \code{formula}, the corrected formula as a
+#' character string, and \code{dropped}, a vector of the fixed terms removed.
+#' 
+#' @keywords internal
+#' @noRd
+.drop_invariant_terms <- function(usedformula, subdata) {
+  out <- list(formula = usedformula, dropped = character(0))
+  if (length(usedformula) != 1 || is.na(usedformula) || !is.character(usedformula) ||
+      usedformula == "none" || !grepl("~", usedformula, fixed = TRUE)) {
+    return(out)
+  }
+  
+  sides <- strsplit(usedformula, "~", fixed = TRUE)[[1]]
+  lhs <- trimws(sides[1])
+  rhs <- paste(sides[-1], collapse = "~")
+  
+  # Split the right-hand side at top-level "+" signs only
+  chars <- strsplit(rhs, "")[[1]]
+  depth <- 0
+  tokens <- character(0)
+  current <- ""
+  for (ch in chars) {
+    if (ch == "(") depth <- depth + 1
+    if (ch == ")") depth <- depth - 1
+    if (ch == "+" && depth == 0) {
+      tokens <- c(tokens, trimws(current))
+      current <- ""
+    } else {
+      current <- paste0(current, ch)
+    }
+  }
+  tokens <- c(tokens, trimws(current))
+  tokens <- tokens[tokens != ""]
+  
+  # Expand crossed fixed terms (a * b) into main effects and interactions
+  tokens <- unlist(lapply(tokens, function(tk) {
+    if (!grepl("|", tk, fixed = TRUE) && grepl("*", tk, fixed = TRUE)) {
+      expanded <- tryCatch(attr(stats::terms(stats::as.formula(paste("~", tk))),
+        "term.labels"),
+        error = function(e) tk)
+      return(expanded)
+    }
+    tk
+  }))
+  
+  is_invariant <- function(v) {
+    if (!is.element(v, names(subdata))) return(FALSE)
+    x <- subdata[[v]]
+    length(unique(x[!is.na(x)])) < 2
+  }
+  
+  keep <- vapply(tokens, function(tk) {
+    if (grepl("|", tk, fixed = TRUE)) return(TRUE)      # random term
+    if (tk %in% c("1", "0", "-1")) return(TRUE)
+    tk_vars <- tryCatch(all.vars(str2lang(tk)), error = function(e) character(0))
+    if (length(tk_vars) == 0) return(TRUE)
+    !any(vapply(tk_vars, is_invariant, logical(1)))
+  }, logical(1))
+  
+  if (all(keep)) return(out)
+  
+  kept <- tokens[keep]
+  if (length(kept) == 0) kept <- "1"
+  out$formula <- paste(lhs, "~", paste(kept, collapse = " + "))
+  out$dropped <- unname(tokens[!keep])
+  return(out)
 }
 
 #' Full Model Selection for Single Vital Rate
@@ -3351,6 +3481,11 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
 #' 6) indcovc.
 #' @param sole_indivs An integer value giving the number of individuals with
 #' only single transitions in the dataset. Defaults to \code{0}.
+#' @param zi.random A logical value indicating whether to set the zero-inflation
+#' component of a zero-inflated model to include the same random terms as the
+#' conditional count component. If \code{FALSE}, the zero-inflation component
+#' includes only the fixed terms of the count component, which often fits more
+#' reliably when data are limited. Defaults to \code{TRUE}.
 #'
 #' @return Function \code{ms_binom()} outputs a list containing a global model,
 #' the number of individuals and transitions used in modeling, the best-fit
@@ -3363,7 +3498,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   subdata, vind, vtrans, suite, global.only = FALSE, criterion = "AICc",
   bestfit = "AICc&k", correction.patch, correction.year, correction.indiv,
   alt_formula, alt_nocovsformula, alt_glmformula, extra_fac, noterms,
-  null_model = FALSE, random_cats, sole_indivs = 0) {
+  null_model = FALSE, random_cats, sole_indivs = 0, zi.random = TRUE) {
   
   old <- options()
   on.exit(options(old))
@@ -3407,6 +3542,32 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     juvmatst.data <- subdata
   }
   
+  # Remove fixed terms whose variables do not vary in this vital rate's subset
+  # (and any interactions involving them). Such terms cannot be estimated and
+  # make candidate models fail or duplicate one another.
+  vrate_names <- c("survival", "observation", "size", "reproductive status",
+    "fecundity", "juvenile survival", "juvenile observation", "juvenile size",
+    "juvenile reproduction", "secondary size", "tertiary size",
+    "juvenile secondary size", "juvenile tertiary size", "juvenile maturity")
+  formula_set <- list(usedformula, alt_formula, alt_glmformula,
+    alt_nocovsformula)
+  invariant_check <- lapply(formula_set, .drop_invariant_terms,
+    subdata = subdata)
+  usedformula <- invariant_check[[1]]$formula
+  alt_formula <- invariant_check[[2]]$formula
+  alt_glmformula <- invariant_check[[3]]$formula
+  alt_nocovsformula <- invariant_check[[4]]$formula
+  if (length(noterms) >= 4) {
+    # noterms holds term counts for main, alternate, glm, nocovs formulae
+    noterms[1:4] <- noterms[1:4] - sapply(invariant_check,
+      function(X) length(X$dropped))
+  }
+  all_dropped <- unique(unlist(lapply(invariant_check, function(X) X$dropped)))
+  if (length(all_dropped) > 0 && !quiet.mil) {
+    message("\nDropping fixed term(s) that do not vary in the ",
+      vrate_names[vrate], " data subset: ", paste(all_dropped, collapse = ", "))
+  }
+  
   ran_cat_nums <- c(0, 0, 0, 0, 0, 0)
   
   if (!is.na(dist)) {
@@ -3435,7 +3596,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   
   if (usedformula != "none") {
     global.model <- .levindurosier(usedformula, subdata, approach, dist, truncz,
-      zero, vrate, quiet, quiet.mil, FALSE)
+      zero, vrate, quiet, quiet.mil, FALSE,　zi.random = zi.random)
   } else {
     global.model <- 1
     vind <- 0
@@ -3470,7 +3631,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             message("\nGlobal model estimation failed. Dropping individual identity term.")
           }
           global.model <- .levindurosier(noind.model, subdata, approach, dist,
-            truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+            truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+            zi.random = zi.random)
         }
       } else if (any(which(ran_cat_nums == max(ran_cat_nums))) == 3) {
         nopat.model <- usedformula
@@ -3485,7 +3647,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             message("\nGlobal model estimation failed. Dropping random patch term.")
           }
           global.model <- .levindurosier(nopat.model, subdata, approach, dist,
-            truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+            truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+            zi.random = zi.random)
         }
       } else if (any(which(ran_cat_nums == max(ran_cat_nums))) == 2) {
         noyr.model <- usedformula
@@ -3500,7 +3663,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             message("\nGlobal model estimation failed. Dropping random year term.")
           }
           global.model <- .levindurosier(noyr.model, subdata, approach, dist,
-            truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+            truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+            zi.random = zi.random)
         }
       }
     }
@@ -3518,7 +3682,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           message("\nGlobal model estimation failed. Dropping interaction terms.\n")
         }
         global.model <- .levindurosier(nox.model, subdata, approach, dist, truncz,
-          zero, vrate, quiet, quiet.mil, TRUE, finality)
+          zero, vrate, quiet, quiet.mil, TRUE, finality,
+          zi.random = zi.random)
       }
     }
     
@@ -3535,7 +3700,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           message("\nGlobal model estimation failed. Dropping fixed patch term.")
         }
         global.model <- .levindurosier(nopat.model, subdata, approach, dist,
-          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+          zi.random = zi.random)
       }
     }
     
@@ -3552,7 +3718,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           message("\nGlobal model estimation failed. Dropping fixed year term.")
         }
         global.model <- .levindurosier(noyr.model, subdata, approach, dist,
-          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+          zi.random = zi.random)
       }
     }
     
@@ -3563,7 +3730,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         message("\nGlobal model estimation failed. Dropping individual covariates.")
       }
       global.model <- .levindurosier(nocovs.model, subdata, approach, dist,
-        truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+        truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+        zi.random = zi.random)
     }
     
     if (any(is(global.model, "try-error"))) {
@@ -3579,7 +3747,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           message("\nGlobal model estimation failed. Dropping individual covariates and patch term.")
         }
         global.model <- .levindurosier(nocovpat.model, subdata, approach, dist,
-          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+          zi.random = zi.random)
       }
     }
     
@@ -3596,7 +3765,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           message("\nGlobal model estimation failed. Dropping individual covariates, and patch and year terms.")
         }
         global.model <- .levindurosier(nocovyr.model, subdata, approach, dist,
-          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+          zi.random = zi.random)
       }
     }
     
@@ -3616,7 +3786,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         if (approach != "mixed") finality <- TRUE
         
         global.model <- .levindurosier(noind.model, subdata, approach, dist,
-          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+          truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+          zi.random = zi.random)
       }
     }
     
@@ -3629,7 +3800,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
       }
       
       global.model <- .levindurosier(noind.model, subdata, approach = "glm",
-        dist, truncz, zero, vrate, quiet, quiet.mil, TRUE, finality)
+        dist, truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
+        zi.random = zi.random)
     }
     
     if (any(is(global.model, "try-error"))) {
@@ -3881,6 +4053,11 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
 #' rebuilt after at least one failed attempt. Defaults to \code{FALSE}.
 #' @param finality A logical value indicating whether the attempt is the final
 #' global model attempt prior to dropping the model to a constant.
+#' @param zi.random A logical value indicating whether to set the zero-inflation
+#' component of a zero-inflated model to include the same random terms as the
+#' conditional count component. If \code{FALSE}, the zero-inflation component
+#' includes only the fixed terms of the count component, which often fits more
+#' reliably when data are limited. Defaults to \code{TRUE}.
 #' 
 #' @return This function returns a fit linear model of class generated by the
 #' appropriate linear modeling function.
@@ -3888,7 +4065,15 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
 #' @keywords internal
 #' @noRd
 .levindurosier <- function(usedformula, subdata, approach, dist, truncz, zero,
-                           vrate, quiet = FALSE, quiet.mil = FALSE, redev = FALSE, finality = FALSE) {
+  vrate, quiet = FALSE, quiet.mil = FALSE, redev = FALSE, finality = FALSE,
+  zi.random = TRUE) {
+  
+  # ZI formula defined as the same terms as the count part ("~."), or only its
+  # fixed terms (if zi.random = FALSE)
+  zi_form <- ~.
+  if (!zi.random && is.character(usedformula) && usedformula != "none") {
+    zi_form <- .fixed_part_formula(usedformula)
+  }
   
   surv.data <- obs.data <- size.data <- repst.data <- fec.data <- juvsize.data <- NA
   juvobs.data <- juvsize.data <- juvrepst.data <- juvmatst.data <- NA
@@ -3913,10 +4098,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     
     if (approach == "mixed" & !is.na(dist)) {
       global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                data = surv.data, family = "binomial"))
+        data = surv.data, family = "binomial"))
     } else if (approach == "glm" & !is.na(dist)) {
       global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-               data = surv.data, family = "binomial"))
+        data = surv.data, family = "binomial"))
     } else {
       stop("Modeling approach not recognized.", call. = FALSE)
     }
@@ -3938,10 +4123,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     
     if (approach == "mixed" & !is.na(dist)) {
       global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                data = obs.data, family = "binomial"))
+        data = obs.data, family = "binomial"))
     } else if (approach == "glm" & !is.na(dist)) {
       global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-               data = obs.data, family = "binomial"))
+        data = obs.data, family = "binomial"))
     } else {
       stop("Modeling approach not recognized.", call. = FALSE)
     }
@@ -3964,63 +4149,63 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     if (approach == "mixed" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(lme4::lmer(formula = stats::as.formula(usedformula),
-                 data = size.data))
+          data = size.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                  data = size.data, family = "Gamma"))
+          data = size.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                    data = size.data, family = "poisson"))
+            data = size.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = size.data, ziformula=~., family = "poisson"))
+            data = size.data, ziformula = !!zi_form, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = size.data, ziformula=~0, family = glmmTMB::nbinom2))
+            data = size.data, ziformula=~0, family = glmmTMB::nbinom2))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = size.data, ziformula=~., family = glmmTMB::nbinom2))
+            data = size.data, ziformula = !!zi_form, family = glmmTMB::nbinom2))
         }
       } else if (truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = size.data, family = glmmTMB::truncated_poisson))
+            data = size.data, family = glmmTMB::truncated_poisson))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = size.data, family = glmmTMB::truncated_nbinom2))
+            data = size.data, family = glmmTMB::truncated_nbinom2))
         }
       }
     } else if (approach == "glm" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(stats::lm(formula = stats::as.formula(usedformula),
-                data = size.data))
+          data = size.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                 data = size.data, family = "Gamma"))
+          data = size.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                   data = size.data, family = "poisson"))
+            data = size.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = size.data, family = "poisson"))
+            data = size.data, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(MASS::glm.nb(formula = stats::as.formula(usedformula),
-                     data = size.data))
+            data = size.data))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = size.data, family = "negbin"))
+            data = size.data, family = "negbin"))
         }
       } else if (truncz) {
         usedformula <- gsub(" + 1", "", usedformula, fixed = TRUE)
         
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = size.data, family = VGAM::pospoisson()))
+            data = size.data, family = VGAM::pospoisson()))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = size.data, family = VGAM::posnegbinomial()))
+            data = size.data, family = VGAM::posnegbinomial()))
         }
       }
     } else {
@@ -4043,10 +4228,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     
     if (approach == "mixed" & !is.na(dist)) {
       global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                data = repst.data, family = "binomial"))
+        data = repst.data, family = "binomial"))
     } else if (approach == "glm" & !is.na(dist)) {
       global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-               data = repst.data, family = "binomial"))
+        data = repst.data, family = "binomial"))
     } else {
       stop("Modeling approach not recognized.", call. = FALSE)
     }
@@ -4068,63 +4253,63 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     if (approach == "mixed" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(lme4::lmer(formula = stats::as.formula(usedformula),
-                 data = fec.data))
+          data = fec.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                  data = fec.data, family = "Gamma"))
+          data = fec.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                    data = fec.data, family = "poisson"))
+            data = fec.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = fec.data, ziformula=~., family = "poisson"))
+            data = fec.data, ziformula = !!zi_form, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = fec.data, ziformula=~0, family = glmmTMB::nbinom2))
+            data = fec.data, ziformula=~0, family = glmmTMB::nbinom2))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = fec.data, ziformula=~., family = glmmTMB::nbinom2))
+            data = fec.data, ziformula = !!zi_form, family = glmmTMB::nbinom2))
         }
       } else if (truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = fec.data, family = glmmTMB::truncated_poisson))
+            data = fec.data, family = glmmTMB::truncated_poisson))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = fec.data, family = glmmTMB::truncated_nbinom2))
+            data = fec.data, family = glmmTMB::truncated_nbinom2))
         }
       }
     } else if (approach == "glm" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(stats::lm(formula = stats::as.formula(usedformula),
-                data = fec.data))
+          data = fec.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                 data = fec.data, family = "Gamma"))
+          data = fec.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                   data = fec.data, family = "poisson"))
+            data = fec.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = fec.data, family = "poisson"))
+            data = fec.data, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(MASS::glm.nb(formula = stats::as.formula(usedformula),
-                     data = fec.data))
+            data = fec.data))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = fec.data, family = "negbin"))
+            data = fec.data, family = "negbin"))
         }
       } else if (truncz) {
         usedformula <- gsub(" + 1", "", usedformula, fixed = TRUE)
         
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = fec.data, family = VGAM::pospoisson()))
+            data = fec.data, family = VGAM::pospoisson()))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = fec.data, family = VGAM::posnegbinomial()))
+            data = fec.data, family = VGAM::posnegbinomial()))
         }
       }
     } else {
@@ -4147,10 +4332,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     
     if (approach == "mixed" & !is.na(dist)) {
       global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                data = juvsurv.data, family = "binomial"))
+        data = juvsurv.data, family = "binomial"))
     } else if (approach == "glm" & !is.na(dist)) {
       global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-               data = juvsurv.data, family = "binomial"))
+        data = juvsurv.data, family = "binomial"))
     } else {
       stop("Modeling approach not recognized.", call. = FALSE)
     }
@@ -4171,10 +4356,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     
     if (approach == "mixed" & !is.na(dist)) {
       global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                data = juvobs.data, family = "binomial"))
+        data = juvobs.data, family = "binomial"))
     } else if (approach == "glm" & !is.na(dist)) {
       global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-               data = juvobs.data, family = "binomial"))
+        data = juvobs.data, family = "binomial"))
     } else {
       stop("Modeling approach not recognized.", call. = FALSE)
     }
@@ -4196,63 +4381,63 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     if (approach == "mixed" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(lme4::lmer(formula = stats::as.formula(usedformula),
-                 data = juvsize.data))
+          data = juvsize.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                  data = juvsize.data, family = "Gamma"))
+          data = juvsize.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                    data = juvsize.data, family = "poisson"))
+            data = juvsize.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsize.data, ziformula=~., family = "poisson"))
+            data = juvsize.data, ziformula = !!zi_form, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsize.data, ziformula=~0, family = glmmTMB::nbinom2))
+            data = juvsize.data, ziformula=~0, family = glmmTMB::nbinom2))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsize.data, ziformula=~., family = glmmTMB::nbinom2))
+            data = juvsize.data, ziformula = !!zi_form, family = glmmTMB::nbinom2))
         }
       } else if (truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsize.data, family = glmmTMB::truncated_poisson))
+            data = juvsize.data, family = glmmTMB::truncated_poisson))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsize.data, family = glmmTMB::truncated_nbinom2))
+            data = juvsize.data, family = glmmTMB::truncated_nbinom2))
         }
       }
     } else if (approach == "glm" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(stats::lm(formula = stats::as.formula(usedformula),
-                data = juvsize.data))
+          data = juvsize.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                 data = juvsize.data, family = "Gamma"))
+          data = juvsize.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                   data = juvsize.data, family = "poisson"))
+            data = juvsize.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = juvsize.data, family = "poisson"))
+            data = juvsize.data, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(MASS::glm.nb(formula = stats::as.formula(usedformula),
-                     data = juvsize.data))
+            data = juvsize.data))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = juvsize.data, family = "negbin"))
+            data = juvsize.data, family = "negbin"))
         }
       } else if (truncz) {
         usedformula <- gsub(" + 1", "", usedformula, fixed = TRUE)
         
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = juvsize.data, family = VGAM::pospoisson()))
+            data = juvsize.data, family = VGAM::pospoisson()))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = juvsize.data, family = VGAM::posnegbinomial()))
+            data = juvsize.data, family = VGAM::posnegbinomial()))
         }
       }
     } else {
@@ -4275,10 +4460,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     
     if (approach == "mixed" & !is.na(dist)) {
       global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                data = juvrepst.data, family = "binomial"))
+        data = juvrepst.data, family = "binomial"))
     } else if (approach == "glm" & !is.na(dist)) {
       global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-               data = juvrepst.data, family = "binomial"))
+        data = juvrepst.data, family = "binomial"))
     } else {
       stop("Modeling approach not recognized.", call. = FALSE)
     }
@@ -4300,63 +4485,63 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     if (approach == "mixed" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(lme4::lmer(formula = stats::as.formula(usedformula),
-                 data = sizeb.data))
+          data = sizeb.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                  data = sizeb.data, family = "Gamma"))
+          data = sizeb.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                    data = sizeb.data, family = "poisson"))
+            data = sizeb.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizeb.data, ziformula=~., family = "poisson"))
+            data = sizeb.data, ziformula = !!zi_form, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizeb.data, ziformula=~0, family = glmmTMB::nbinom2))
+            data = sizeb.data, ziformula=~0, family = glmmTMB::nbinom2))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizeb.data, ziformula=~., family = glmmTMB::nbinom2))
+            data = sizeb.data, ziformula = !!zi_form, family = glmmTMB::nbinom2))
         }
       } else if (truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizeb.data, family = glmmTMB::truncated_poisson))
+            data = sizeb.data, family = glmmTMB::truncated_poisson))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizeb.data, family = glmmTMB::truncated_nbinom2))
+            data = sizeb.data, family = glmmTMB::truncated_nbinom2))
         }
       }
     } else if (approach == "glm" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(stats::lm(formula = stats::as.formula(usedformula),
-                data = sizeb.data))
+          data = sizeb.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                 data = sizeb.data, family = "Gamma"))
+          data = sizeb.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                   data = sizeb.data, family = "poisson"))
+            data = sizeb.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = sizeb.data, family = "poisson"))
+            data = sizeb.data, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(MASS::glm.nb(formula = stats::as.formula(usedformula),
-                     data = sizeb.data))
+            data = sizeb.data))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = sizeb.data, family = "negbin"))
+            data = sizeb.data, family = "negbin"))
         }
       } else if (truncz) {
         usedformula <- gsub(" + 1", "", usedformula, fixed = TRUE)
         
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = sizeb.data, family = VGAM::pospoisson()))
+            data = sizeb.data, family = VGAM::pospoisson()))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = sizeb.data, family = VGAM::posnegbinomial()))
+            data = sizeb.data, family = VGAM::posnegbinomial()))
         }
       }
     } else {
@@ -4380,63 +4565,63 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     if (approach == "mixed" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(lme4::lmer(formula = stats::as.formula(usedformula),
-                 data = sizec.data))
+          data = sizec.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                  data = sizec.data, family = "Gamma"))
+          data = sizec.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                    data = sizec.data, family = "poisson"))
+            data = sizec.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizec.data, ziformula=~., family = "poisson"))
+            data = sizec.data, ziformula = !!zi_form, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizec.data, ziformula=~0, family = glmmTMB::nbinom2))
+            data = sizec.data, ziformula=~0, family = glmmTMB::nbinom2))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizec.data, ziformula=~., family = glmmTMB::nbinom2))
+            data = sizec.data, ziformula = !!zi_form, family = glmmTMB::nbinom2))
         }
       } else if (truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizec.data, family = glmmTMB::truncated_poisson))
+            data = sizec.data, family = glmmTMB::truncated_poisson))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = sizec.data, family = glmmTMB::truncated_nbinom2))
+            data = sizec.data, family = glmmTMB::truncated_nbinom2))
         }
       }
     } else if (approach == "glm" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(stats::lm(formula = stats::as.formula(usedformula),
-                data = sizec.data))
+          data = sizec.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                 data = sizec.data, family = "Gamma"))
+          data = sizec.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                   data = sizec.data, family = "poisson"))
+            data = sizec.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = sizec.data, family = "poisson"))
+            data = sizec.data, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(MASS::glm.nb(formula = stats::as.formula(usedformula),
-                     data = sizec.data))
+            data = sizec.data))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = sizec.data, family = "negbin"))
+            data = sizec.data, family = "negbin"))
         }
       } else if (truncz) {
         usedformula <- gsub(" + 1", "", usedformula, fixed = TRUE)
         
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = sizec.data, family = VGAM::pospoisson()))
+            data = sizec.data, family = VGAM::pospoisson()))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = sizec.data, family = VGAM::posnegbinomial()))
+            data = sizec.data, family = VGAM::posnegbinomial()))
         }
       }
     } else {
@@ -4460,63 +4645,63 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     if (approach == "mixed" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(lme4::lmer(formula = stats::as.formula(usedformula),
-                 data = juvsizeb.data))
+          data = juvsizeb.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                  data = juvsizeb.data, family = "Gamma"))
+          data = juvsizeb.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                    data = juvsizeb.data, family = "poisson"))
+            data = juvsizeb.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizeb.data, ziformula=~., family = "poisson"))
+            data = juvsizeb.data, ziformula = !!zi_form, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizeb.data, ziformula=~0, family = glmmTMB::nbinom2))
+            data = juvsizeb.data, ziformula=~0, family = glmmTMB::nbinom2))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizeb.data, ziformula=~., family = glmmTMB::nbinom2))
+            data = juvsizeb.data, ziformula = !!zi_form, family = glmmTMB::nbinom2))
         }
       } else if (truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizeb.data, family = glmmTMB::truncated_poisson))
+            data = juvsizeb.data, family = glmmTMB::truncated_poisson))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizeb.data, family = glmmTMB::truncated_nbinom2))
+            data = juvsizeb.data, family = glmmTMB::truncated_nbinom2))
         }
       }
     } else if (approach == "glm" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(stats::lm(formula = stats::as.formula(usedformula),
-                data = juvsizeb.data))
+          data = juvsizeb.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                 data = juvsizeb.data, family = "Gamma"))
+          data = juvsizeb.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                   data = juvsizeb.data, family = "poisson"))
+            data = juvsizeb.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = juvsizeb.data, family = "poisson"))
+            data = juvsizeb.data, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(MASS::glm.nb(formula = stats::as.formula(usedformula),
-                     data = juvsizeb.data))
+            data = juvsizeb.data))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = juvsizeb.data, family = "negbin"))
+            data = juvsizeb.data, family = "negbin"))
         }
       } else if (truncz) {
         usedformula <- gsub(" + 1", "", usedformula, fixed = TRUE)
         
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = juvsizeb.data, family = VGAM::pospoisson()))
+            data = juvsizeb.data, family = VGAM::pospoisson()))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = juvsizeb.data, family = VGAM::posnegbinomial()))
+            data = juvsizeb.data, family = VGAM::posnegbinomial()))
         }
       }
     } else {
@@ -4540,63 +4725,63 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     if (approach == "mixed" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(lme4::lmer(formula = stats::as.formula(usedformula),
-                 data = juvsizec.data))
+          data = juvsizec.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                  data = juvsizec.data, family = "Gamma"))
+          data = juvsizec.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                    data = juvsizec.data, family = "poisson"))
+            data = juvsizec.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizec.data, ziformula=~., family = "poisson"))
+            data = juvsizec.data, ziformula = !!zi_form, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizec.data, ziformula=~0, family = glmmTMB::nbinom2))
+            data = juvsizec.data, ziformula=~0, family = glmmTMB::nbinom2))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizec.data, ziformula=~., family = glmmTMB::nbinom2))
+            data = juvsizec.data, ziformula = !!zi_form, family = glmmTMB::nbinom2))
         }
       } else if (truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizec.data, family = glmmTMB::truncated_poisson))
+            data = juvsizec.data, family = glmmTMB::truncated_poisson))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(glmmTMB::glmmTMB(formula = stats::as.formula(usedformula),
-                         data = juvsizec.data, family = glmmTMB::truncated_nbinom2))
+            data = juvsizec.data, family = glmmTMB::truncated_nbinom2))
         }
       }
     } else if (approach == "glm" & !is.na(dist)) {
       if (dist == "gaussian") {
         global_call <- rlang::expr(stats::lm(formula = stats::as.formula(usedformula),
-                data = juvsizec.data))
+          data = juvsizec.data))
       } else if (dist == "gamma") {
         global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                 data = juvsizec.data, family = "Gamma"))
+          data = juvsizec.data, family = "Gamma"))
       } else if (!truncz) {
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-                   data = juvsizec.data, family = "poisson"))
+            data = juvsizec.data, family = "poisson"))
         } else if (dist == "poisson" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = juvsizec.data, family = "poisson"))
+            data = juvsizec.data, family = "poisson"))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(MASS::glm.nb(formula = stats::as.formula(usedformula),
-                     data = juvsizec.data))
+            data = juvsizec.data))
         } else if (dist == "negbin" & zero) {
           global_call <- rlang::expr(pscl::zeroinfl(formula = stats::as.formula(usedformula),
-                       data = juvsizec.data, family = "negbin"))
+            data = juvsizec.data, family = "negbin"))
         }
       } else if (truncz) {
         usedformula <- gsub(" + 1", "", usedformula, fixed = TRUE)
         
         if (dist == "poisson" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = juvsizec.data, family = VGAM::pospoisson()))
+            data = juvsizec.data, family = VGAM::pospoisson()))
         } else if (dist == "negbin" & !zero) {
           global_call <- rlang::expr(VGAM::vglm(formula = stats::as.formula(usedformula),
-                   data = juvsizec.data, family = VGAM::posnegbinomial()))
+            data = juvsizec.data, family = VGAM::posnegbinomial()))
         }
       }
     } else {
@@ -4619,10 +4804,10 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     
     if (approach == "mixed" & !is.na(dist)) {
       global_call <- rlang::expr(lme4::glmer(formula = stats::as.formula(usedformula),
-                data = juvmatst.data, family = "binomial"))
+        data = juvmatst.data, family = "binomial"))
     } else if (approach == "glm" & !is.na(dist)) {
       global_call <- rlang::expr(stats::glm(formula = stats::as.formula(usedformula),
-               data = juvmatst.data, family = "binomial"))
+        data = juvmatst.data, family = "binomial"))
     } else {
       stop("Modeling approach not recognized.", call. = FALSE)
     }
@@ -5892,5 +6077,347 @@ vrm_import <- function(years = NULL, patches = c(1), groups = c(0),
   class(out_list) <- "vrm_input"
   
   return(out_list)
+}
+
+#' Refit a Vital Rate Model in a lefkoMod Object
+#' 
+#' Function \code{refit_vrm()} refits a single vital rate model in a
+#' \code{lefkoMod} object, or the equivalent model in each element of a
+#' \code{lefkoModList} list. It takes the global model that \code{modelsearch()}
+#' built for that vital rate, edits it, and repeats \code{modelsearch()}'s model
+#' selection on the same data subset. The new best-fit model and model table
+#' replace the old ones. It is mainly useful when \code{\link{check_fits}()}
+#' shows failed candidate models or a degenerate best-fit model.
+#' 
+#' @name refit_vrm
+#' 
+#' @param modelsuite A \code{lefkoMod} object, or a \code{lefkoModList} object,
+#' in which case each replicate is refitted. The object must be made with
+#' \code{show.model.tables = TRUE} and \code{data_out = TRUE}.
+#' @param vitalrate A string giving the vital rate to refit, named as in the
+#' \code{lefkoMod} object without \code{"_model"}: \code{"survival"},
+#' \code{"observation"}, \code{"size"}, \code{"sizeb"}, \code{"sizec"},
+#' \code{"repstatus"}, \code{"fecundity"}, \code{"juv_survival"},
+#' \code{"juv_observation"}, \code{"juv_size"}, \code{"juv_sizeb"},
+#' \code{"juv_sizec"}, \code{"juv_reproduction"}, or \code{"juv_maturity"}.
+#' @param drop A character vector of terms to remove from the global model,
+#' written as in its formula, such as \code{"(1 | individ)"} or
+#' \code{"indcova2"}. Terms are removed from the zero-inflation part too, if
+#' one exists. Defaults to \code{NULL}.
+#' @param zi_random A logical value indicating whether to keep the random terms
+#' in the zero component of a zero-inflated model. If \code{FALSE}, only the
+#' count component keeps them. Defaults to \code{TRUE}.
+#' @param drop_constant A logical value indicating whether to remove invariant
+#' fixed predictors in the data subset used for parameterization. Defaults to
+#' \code{TRUE}.
+#' 
+#' @return A \code{lefkoMod} or \code{lefkoModList} object, with the model and
+#' model table of \code{vitalrate} replaced.
+#' 
+#' @section Notes:
+#' Model selection uses \code{\link[MuMIn]{dredge}()} with AICc. If the
+#' \code{criterion} of \code{modelsuite} is \code{"AICc&k"}, then the best-fit
+#' model is the one with the fewest parameters among those within 2 AICc units
+#' of the model with the lowest AICc, as in \code{modelsearch()}. For a
+#' \code{lefkoMod} made with \code{global.only = TRUE}, only the edited global
+#' model is refitted.
+#' 
+#' Individual identity random terms often cannot be estimated for vital rates
+#' in which most individuals contribute a single observation, such as survival
+#' for a population of very short-lived individuals (each individual dies only
+#' once). Such models may converge to degenerate fits with very large
+#' random-effect standard deviations, which are then selected because of their
+#' inflated likelihoods. Removing the term with  \code{drop = "(1 | individ)"}
+#' can fix this issue.
+#' 
+#' The element \code{qc} of \code{modelsuite} is not currently updated.
+#' 
+#' @seealso \code{\link{modelsearch}()}
+#' @seealso \code{\link{check_fits}()}
+#' 
+#' @examples
+#' \donttest{
+#' data(cypdata)
+#' 
+#' sizevector <- c(0, 0, 0, 0, 0, 0, 1, 2.5, 4.5, 8, 17.5)
+#' stagevector <- c("SD", "P1", "P2", "P3", "SL", "D", "XSm", "Sm", "Md", "Lg",
+#'   "XLg")
+#' repvector <- c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+#' obsvector <- c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+#' matvector <- c(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1)
+#' immvector <- c(0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+#' propvector <- c(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+#' indataset <- c(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1)
+#' binvec <- c(0, 0, 0, 0, 0, 0.5, 0.5, 1, 1, 2.5, 7)
+#' 
+#' cypframe_raw <- sf_create(sizes = sizevector, stagenames = stagevector,
+#'   repstatus = repvector, obsstatus = obsvector, matstatus = matvector,
+#'   propstatus = propvector, immstatus = immvector, indataset = indataset,
+#'   binhalfwidth = binvec)
+#' 
+#' cypraw_v1 <- verticalize3(data = cypdata, noyears = 6, firstyear = 2004,
+#'   patchidcol = "patch", individcol = "plantid", blocksize = 4,
+#'   sizeacol = "Inf2.04", sizebcol = "Inf.04", sizeccol = "Veg.04",
+#'   repstracol = "Inf.04", repstrbcol = "Inf2.04", fecacol = "Pod.04",
+#'   stageassign = cypframe_raw, stagesize = "sizeadded", NAas0 = TRUE,
+#'   NRasRep = TRUE)
+#' 
+#' cyp_mod <- modelsearch(cypraw_v1, historical = FALSE, approach = "mixed",
+#'   vitalrates = c("surv", "fec"), suite = "size", size = c("size3added",
+#'   "size2added", "size1added"), fecdist = "poisson", fec.zero = TRUE,
+#'   show.model.tables = TRUE, data_out = TRUE, quiet = "partial")
+#' 
+#' check_fits(cyp_mod)
+#' 
+#' cyp_mod2 <- refit_vrm(cyp_mod, "fecundity", zi_random = FALSE)
+#' check_fits(cyp_mod2)
+#' }
+#' 
+#' @export refit_vrm
+refit_vrm <- function(modelsuite, vitalrate, drop = NULL, zi_random = TRUE,
+  drop_constant = TRUE) {
+  
+  if (inherits(modelsuite, "lefkoModList")) {
+    modelsuite[] <- lapply(modelsuite, refit_vrm, vitalrate = vitalrate,
+      drop = drop, zi_random = zi_random, drop_constant = drop_constant)
+    return(modelsuite)
+  }
+  
+  if (!inherits(modelsuite, "lefkoMod")) {
+    stop("Argument modelsuite must be a lefkoMod or lefkoModList object.",
+      call. = FALSE)
+  }
+  
+  subdata_names <- c(survival = "surv.data", observation = "obs.data",
+    size = "size.data", sizeb = "sizeb.data", sizec = "sizec.data",
+    repstatus = "repst.data", fecundity = "fec.data",
+    juv_survival = "juvsurv.data", juv_observation = "juvobs.data",
+    juv_size = "juvsize.data", juv_sizeb = "juvsizeb.data",
+    juv_sizec = "juvsizec.data", juv_reproduction = "jrepst.data",
+    juv_maturity = "jmatst.data")
+  
+  if (length(vitalrate) != 1 || !is.element(vitalrate, names(subdata_names))) {
+    stop("Argument vitalrate must be one of: ",
+      paste(names(subdata_names), collapse = ", "), ".", call. = FALSE)
+  }
+  if (!is.null(drop) && !is.character(drop)) {
+    stop("Argument drop must be NULL or a character vector.", call. = FALSE)
+  }
+  if (length(zi_random) != 1 || !is.logical(zi_random) || is.na(zi_random) ||
+      length(drop_constant) != 1 || !is.logical(drop_constant) ||
+      is.na(drop_constant)) {
+    stop("Arguments zi_random and drop_constant must be TRUE or FALSE.",
+      call. = FALSE)
+  }
+  
+  table_name <- paste0(vitalrate, "_table")
+  model_name <- paste0(vitalrate, "_model")
+  
+  # With global.only = TRUE there is no candidate table
+  # Refit global model only, without model selection
+  global_only <- !inherits(modelsuite[[table_name]], "model.selection")
+  global <- if (global_only) modelsuite[[model_name]] else
+    attr(modelsuite[[table_name]], "global")
+  if (!is.object(global)) {
+    stop("No fitted model for ", vitalrate, ". Was modelsearch() run with ",
+      "show.model.tables = TRUE, and was this vital rate estimated rather ",
+      "than set constant?", call. = FALSE)
+  }
+  
+  # The data subset modelsearch() used for this vital rate
+  if (is.null(modelsuite$subdata)) {
+    stop("No data subsets found. Please run modelsearch() with ",
+      "data_out = TRUE.", call. = FALSE)
+  }
+  
+  vr_data <- modelsuite$subdata[[subdata_names[[vitalrate]]]]
+  
+  # lefko3 6.7.4 and earlier stored the observation subset as "data"
+  if (!is.data.frame(vr_data) && vitalrate == "observation") {
+    vr_data <- modelsuite$subdata[["data"]]
+  }
+  
+  if (!is.data.frame(vr_data)) {
+    stop("No data subset found for ", vitalrate, ".", call. = FALSE)
+  }
+  
+  # Edit global model formula
+  remove_terms <- function(f, terms) {
+    if (!length(terms)) return(f)
+    stats::update(f, paste(". ~ . -", paste(terms, collapse = " - ")))
+  }
+  cond <- stats::formula(global)
+  if (drop_constant) {
+    cond_string <- paste(deparse(cond, width.cutoff = 500L), collapse = " ")
+    drop <- unique(c(drop, .drop_invariant_terms(cond_string, vr_data)$dropped))
+  }
+  new_call <- stats::getCall(global)
+  new_call$formula <- remove_terms(cond, drop)
+  
+  # Zero-inflation part of glmmTMB models
+  if (inherits(global, "glmmTMB")) {
+    zi <- global$modelInfo$allForm$ziformula
+    has_zi <- !is.null(zi) && !identical(deparse(zi), "~0")
+    if (has_zi) {
+      if (is.element(".", all.vars(zi))) {  # "~." uses the count part's terms
+        zi <- stats::formula(stats::delete.response(stats::terms(cond)))
+      }
+      zi <- remove_terms(stats::update(zi, y ~ .), drop)
+      if (!zi_random) {
+        zi_string <- paste(deparse(zi, width.cutoff = 500L), collapse = " ")
+        zi <- .fixed_part_formula(zi_string)
+      }
+      new_call$ziformula <- stats::formula(stats::delete.response(
+        stats::terms(zi)))
+    }
+  }
+  
+  new_call$data <- quote(vr_data)
+  new_call$na.action <- quote(na.fail)
+  
+  # Silence warnings and messages from model fitting
+  hush <- function(expr) suppressWarnings(suppressMessages(expr))
+  new_global <- hush(eval(new_call))
+  
+  if (global_only) {
+    modelsuite[[model_name]] <- new_global
+    return(modelsuite)
+  }
+  
+  # Repeat modelsearch model selection protocol
+  tab <- hush(MuMIn::dredge(new_global, rank = "AICc"))
+  ok <- !is.na(tab$delta)
+  if (!any(ok)) {
+    stop("All candidate models for ", vitalrate, " failed to fit.",
+      call. = FALSE)
+  }
+  criterion <- if (is.null(modelsuite$criterion)) "AICc&k" else
+    modelsuite$criterion
+  pick <- if (grepl("&k", tolower(criterion), fixed = TRUE)) {
+    close <- which(ok & tab$delta <= 2)
+    close[which.min(tab$df[close])]
+  } else which(ok)[1]
+  
+  modelsuite[[model_name]] <- hush(eval(attr(tab, "model.calls")[[pick]]))
+  modelsuite[[table_name]] <- tab
+  
+  return(modelsuite)
+}
+
+#' Check Vital Rate Model Fits in a lefkoMod Object
+#' 
+#' Function \code{check_fits()} summarizes, for each vital rate estimated by
+#' \code{\link{modelsearch}()}, the number of candidate models, how many failed
+#' to fit, and whether the best-fit model appears degenerate.
+#' 
+#' @name check_fits
+#' 
+#' @param modelsuite A \code{lefkoMod} object, ideally made with
+#' \code{show.model.tables = TRUE}.
+#' @param max_sd The largest random-effect standard deviation, on the link
+#' scale, regarded as plausible. Defaults to \code{5}.
+#' 
+#' @return A data frame with one row per estimated vital rate, and the
+#' following variables:
+#' \item{vitalrate}{The vital rate, named as in the \code{lefkoMod} object
+#' without \code{"_model"}.}
+#' \item{candidates}{The number of candidate models. Equals \code{1} if
+#' \code{modelsearch()} was run with \code{global.only = TRUE} or without
+#' model tables.}
+#' \item{failed}{The number of candidate models with inestimable log-likelihood.}
+#' \item{degenerate}{\code{TRUE} if any random-effect standard deviation in
+#' the best-fit model exceeds \code{max_sd}.}
+#' 
+#' @section Notes:
+#' A random-effect standard deviation much larger than about 5 on the logit or
+#' log scale is biologically implausible, and usually indicates a random term
+#' that cannot be estimated from the data, such as an individual identity term
+#' in a vital rate in which most individuals contribute a single observation.
+#' This is indicated as a degenerate model.
+#' 
+#' Failed candidate models may be ignored if the best-fit model is valid, but
+#' if many fail, the selected model may not be the one that would be chosen
+#' if all had been estimated. See \code{\link{refit_vrm}()}.
+#' 
+#' @seealso \code{\link{modelsearch}()}
+#' @seealso \code{\link{refit_vrm}()}
+#' 
+#' @examples
+#' \donttest{
+#' data(cypdata)
+#' 
+#' sizevector <- c(0, 0, 0, 0, 0, 0, 1, 2.5, 4.5, 8, 17.5)
+#' stagevector <- c("SD", "P1", "P2", "P3", "SL", "D", "XSm", "Sm", "Md", "Lg",
+#'   "XLg")
+#' repvector <- c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+#' obsvector <- c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+#' matvector <- c(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1)
+#' immvector <- c(0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+#' propvector <- c(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+#' indataset <- c(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1)
+#' binvec <- c(0, 0, 0, 0, 0, 0.5, 0.5, 1, 1, 2.5, 7)
+#' 
+#' cypframe_raw <- sf_create(sizes = sizevector, stagenames = stagevector,
+#'   repstatus = repvector, obsstatus = obsvector, matstatus = matvector,
+#'   propstatus = propvector, immstatus = immvector, indataset = indataset,
+#'   binhalfwidth = binvec)
+#' 
+#' cypraw_v1 <- verticalize3(data = cypdata, noyears = 6, firstyear = 2004,
+#'   patchidcol = "patch", individcol = "plantid", blocksize = 4,
+#'   sizeacol = "Inf2.04", sizebcol = "Inf.04", sizeccol = "Veg.04",
+#'   repstracol = "Inf.04", repstrbcol = "Inf2.04", fecacol = "Pod.04",
+#'   stageassign = cypframe_raw, stagesize = "sizeadded", NAas0 = TRUE,
+#'   NRasRep = TRUE)
+#' 
+#' cyp_mod <- modelsearch(cypraw_v1, historical = FALSE, approach = "mixed",
+#'   vitalrates = c("surv", "fec"), suite = "size", size = c("size3added",
+#'   "size2added", "size1added"), fecdist = "poisson", fec.zero = TRUE,
+#'   show.model.tables = TRUE, data_out = TRUE, quiet = "partial")
+#' 
+#' check_fits(cyp_mod)
+#' }
+#' 
+#' @export check_fits
+check_fits <- function(modelsuite, max_sd = 5) {
+  if (!inherits(modelsuite, "lefkoMod")) {
+    stop("Argument modelsuite must be a lefkoMod object.", call. = FALSE)
+  }
+  if (length(max_sd) != 1 || !is.numeric(max_sd) || is.na(max_sd) ||
+      max_sd <= 0) {
+    stop("Argument max_sd must be a single positive number.", call. = FALSE)
+  }
+  
+  vr <- sub("_model$", "", grep("_model$", names(modelsuite), value = TRUE))
+  vr <- vr[vapply(vr, function(v) is.object(modelsuite[[paste0(v, "_model")]]),
+    logical(1))]
+  
+  if (!length(vr)) {
+    return(data.frame(vitalrate = character(0), candidates = integer(0),
+      failed = integer(0), degenerate = logical(0)))
+  }
+  
+  one_rate <- function(v) {
+    m <- modelsuite[[paste0(v, "_model")]]
+    tab <- modelsuite[[paste0(v, "_table")]]
+    if (inherits(tab, "model.selection")) {
+      n <- nrow(tab)
+      failed <- sum(is.na(tab$logLik))
+    } else {
+      n <- 1L
+      failed <- as.integer(is.na(tryCatch(as.numeric(stats::logLik(m)),
+        error = function(e) NA)))
+    }
+    sds <- tryCatch({
+      vc <- lme4::VarCorr(m)
+      if (inherits(m, "glmmTMB")) vc <- c(vc$cond, vc$zi)
+      unlist(lapply(vc, attr, "stddev"))
+    }, error = function(e) NULL)
+    data.frame(vitalrate = v, candidates = n, failed = failed,
+      degenerate = any(sds > max_sd, na.rm = TRUE))
+  }
+  
+  out <- do.call(rbind, lapply(vr, one_rate))
+  rownames(out) <- NULL
+  return(out)
 }
 

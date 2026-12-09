@@ -1,5 +1,22 @@
-# lefko3 6.7.5 (20XX-XX-XX)
+# lefko3 6.8.0 (20XX-XX-XX)
 
+## NEW FEATURES
+
+* Function check_fits() has been created to assess the quality of vital rate
+  models chosen by modelsearch(). Currently assesses degeneracy, fit failure,
+  and issues resulting from invariant or small data subsets.
+  
+* Function refit_vrm() has been created to refit failed or degenerate models
+  resulting from modelsearch()'s model estimation and selection protocols.
+
+## USER VISIBLE CHANGES
+
+* The data_out argument in function modelsearch() is now set to TRUE, so that
+  lefkoMod objects can be evaluated by function check_fits() by default.
+  
+* Function modelsearch() now removes invariant fixed terms automatically from
+  global model definitions.
+  
 ## BUG FIXES
 
 * Start vector now resets in stochastic runs of f_projection3() when sparse
@@ -9,6 +26,10 @@
   
 * Issue with output formatting leading to errors under certain circumstances
   involving historical MPMs fixed in function actualstage3().
+  
+* Corrected factor-level merging in function bootstrap3().
+  
+* Observation data subset is now correctly stored in modelsearch() output.
   
 # lefko3 6.7.4 (2026-11-26)
 

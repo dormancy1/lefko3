@@ -39,6 +39,7 @@ modelsearch(
   sizec.trunc = FALSE,
   fec.zero = FALSE,
   fec.trunc = FALSE,
+  zi.random = TRUE,
   patch.as.random = TRUE,
   year.as.random = TRUE,
   juvestimate = NA,
@@ -72,7 +73,7 @@ modelsearch(
   show.model.tables = TRUE,
   global.only = FALSE,
   accuracy = TRUE,
-  data_out = FALSE,
+  data_out = TRUE,
   quiet = FALSE
 )
 }
@@ -258,6 +259,12 @@ distribution should be zero-truncated. Only applies to the Poisson and
 negative binomial distributions. Defaults to \code{FALSE}. Cannot be
 \code{TRUE} if \code{fec.zero = TRUE}.}
 
+\item{zi.random}{A logical value indicating whether to set the zero-inflation
+component of a zero-inflated model to include the same random terms as the
+conditional count component. If \code{FALSE}, the zero-inflation component
+includes only the fixed terms of the count component, which often fits more
+reliably when data are limited. Defaults to \code{TRUE}.}
+
 \item{patch.as.random}{If set to \code{TRUE} and \code{approach = "mixed"},
 then \code{patch} is included as a random factor. If set to \code{FALSE} and
 \code{approach = "glm"}, then \code{patch} is included as a fixed factor. All
@@ -436,7 +443,7 @@ Defaults to \code{TRUE}.}
 
 \item{data_out}{A logical value indicating whether to append all subsetted
 datasets used in model building and selection to the output. Defaults to
-\code{FALSE}.}
+\code{TRUE}.}
 
 \item{quiet}{May be a logical value, or any one of the strings \code{"yes"},
 \code{"no"}, or \code{"partial"}. If set to \code{TRUE} or \code{"yes"}, then
@@ -459,8 +466,9 @@ and juvenile transition to maturity, respectively. This is followed by 14
 elements corresponding to the model tables for each of these vital rates, in
 order, followed by a data frame showing the order and names of variables used
 in modeling, followed by a single character element denoting the criterion
-used for model selection, and ending on a data frame with quality control
-data:
+used for model selection, followed by a data frame with quality control
+information, and ending with a list of data subsets used to estimate all
+vital rate models. These elements are defined as follows:
 
 \item{survival_model}{Best-fit model of the binomial probability of survival
 from occasion \emph{t} to occasion \emph{t}+1. Defaults to \code{1}.}
@@ -538,8 +546,8 @@ of individuals used to model that vital rate, 3) number of individual
 transitions used to model that vital rate, 4) parameter distribution used to
 model the vital rate, and 5) accuracy of model, given as detailed in Notes
 section.}
-\item{subdata}{An optional list of data frames, each of which is the data
-frame used to develop each model in the \code{lefkoMod} object, in order.}
+\item{subdata}{A list of data frames, each of which is the data frame used to
+develop each model in the \code{lefkoMod} object, in order.}
 }
 \description{
 Function \code{modelsearch()} runs exhaustive model building and selection
