@@ -5716,8 +5716,7 @@ Rcpp::NumericVector density3(Rcpp::DataFrame data, int xcol, int ycol,
 //' identity in the data frame. Defaults to \code{"individ"}.
 //' @param rename A logical value indicating whether to rename individuals as
 //' unique when bootstrapping by individual, even if that individual had been
-//' previously chosen. Defaults to \code{FALSE}, and can only be set to
-//'  \code{TRUE} if \code{by_indiv = TRUE}.
+//' previously chosen. Defaults to \code{TRUE}.
 //' 
 //' @return A list of class \code{hfvlist}, which is composed of data frames of
 //' class \code{hfvdata}.

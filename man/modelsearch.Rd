@@ -558,6 +558,14 @@ in other functions within this package.
 }
 \section{Notes}{
 
+Argument \code{data_out} is set to \code{TRUE} by default so that users may
+work with functions \code{check_fits()} and \code{refit_vrm()} to improve
+model fits. However, the result is that \code{lefkoMod} objects can be quite
+large. To save memory, and to save disk space if saving \code{lefkoMod}
+objects, set \code{data_out = FALSE}. Memory and disk space used can also be
+saved by creating \code{vrm_input} objects, which summarize all relevant
+aspects of the vital rate models using function \code{\link{miniMod}()}.
+
 When \code{modelsearch()} is called, it first trims the dataset down to just
 the variables that will be used (including all response terms and independent
 variables). It then subsets the data to only complete cases for those
@@ -692,11 +700,6 @@ include \code{test.age = TRUE}, \code{test.density = TRUE},
 appropriate), respectively, in addition to stipulating the name of the
 variable within the dataset. The default for these options is always
 \code{FALSE}.
-
-\code{lefkoMod} objects can be quite large when datasets are large and models
-are complicated. To reduce the amount of memory taken up by models,
-\code{vrm_input} objects can be created to summarize all relevant aspects of
-the vital rate models using function \code{\link{miniMod}()}.
 }
 
 \examples{

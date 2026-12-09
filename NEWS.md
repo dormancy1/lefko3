@@ -8,6 +8,9 @@
   
 * Function refit_vrm() has been created to refit failed or degenerate models
   resulting from modelsearch()'s model estimation and selection protocols.
+  
+* Function modelsearch() can now remove random terms from the zero components
+  of zero-inflated models.
 
 ## USER VISIBLE CHANGES
 
@@ -30,6 +33,12 @@
 * Corrected factor-level merging in function bootstrap3().
   
 * Observation data subset is now correctly stored in modelsearch() output.
+  
+* Function bootstrap3() now renames individual identity appropriately when
+  rename = TRUE, and this is now the default.
+  
+* Function actualstage3() now yields appropriately indexed data frames as output
+  for historical and age-by-stage MPMs.
   
 # lefko3 6.7.4 (2026-11-26)
 

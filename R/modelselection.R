@@ -410,6 +410,14 @@
 #' develop each model in the \code{lefkoMod} object, in order.}
 #' 
 #' @section Notes:
+#' Argument \code{data_out} is set to \code{TRUE} by default so that users may
+#' work with functions \code{check_fits()} and \code{refit_vrm()} to improve
+#' model fits. However, the result is that \code{lefkoMod} objects can be quite
+#' large. To save memory, and to save disk space if saving \code{lefkoMod}
+#' objects, set \code{data_out = FALSE}. Memory and disk space used can also be
+#' saved by creating \code{vrm_input} objects, which summarize all relevant
+#' aspects of the vital rate models using function \code{\link{miniMod}()}.
+#' 
 #' When \code{modelsearch()} is called, it first trims the dataset down to just
 #' the variables that will be used (including all response terms and independent
 #' variables). It then subsets the data to only complete cases for those
@@ -544,11 +552,6 @@
 #' appropriate), respectively, in addition to stipulating the name of the
 #' variable within the dataset. The default for these options is always
 #' \code{FALSE}.
-#' 
-#' \code{lefkoMod} objects can be quite large when datasets are large and models
-#' are complicated. To reduce the amount of memory taken up by models,
-#' \code{vrm_input} objects can be created to summarize all relevant aspects of
-#' the vital rate models using function \code{\link{miniMod}()}.
 #' 
 #' @examples
 #' \donttest{
@@ -3481,15 +3484,18 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
 #' 6) indcovc.
 #' @param sole_indivs An integer value giving the number of individuals with
 #' only single transitions in the dataset. Defaults to \code{0}.
+#' @param indiv_retry A logical value used internally to mark a refit without
+#' the individual identity term, so that the refit is not repeated. Defaults to
+#' \code{FALSE}.
 #' @param zi.random A logical value indicating whether to set the zero-inflation
 #' component of a zero-inflated model to include the same random terms as the
 #' conditional count component. If \code{FALSE}, the zero-inflation component
 #' includes only the fixed terms of the count component, which often fits more
 #' reliably when data are limited. Defaults to \code{TRUE}.
 #'
-#' @return Function \code{ms_binom()} outputs a list containing a global model,
-#' the number of individuals and transitions used in modeling, the best-fit
-#' model, the null model (y-intercept only), and a dredge model table.
+#' @return Outputs a list containing a global model, the number of individuals
+#' and transitions used in modeling, the best-fit model, the null model
+#' (y-intercept only), and a dredge model table.
 #' 
 #' @keywords internal
 #' @noRd
@@ -3498,7 +3504,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   subdata, vind, vtrans, suite, global.only = FALSE, criterion = "AICc",
   bestfit = "AICc&k", correction.patch, correction.year, correction.indiv,
   alt_formula, alt_nocovsformula, alt_glmformula, extra_fac, noterms,
-  null_model = FALSE, random_cats, sole_indivs = 0, zi.random = TRUE) {
+  null_model = FALSE, random_cats, sole_indivs = 0, zi.random = TRUE,
+  indiv_retry = FALSE) {
   
   old <- options()
   on.exit(options(old))
@@ -3568,6 +3575,24 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
       vrate_names[vrate], " data subset: ", paste(all_dropped, collapse = ", "))
   }
   
+  # If most individuals in this subset contribute a single transition, the
+  # individual identity variance cannot be estimated, so drop the term
+  if (approach == "mixed" && !indiv_retry && vind > 0 && sole_indivs > 0 &&
+      (sole_indivs / vind) > 0.5) {
+    noind_set <- lapply(list(usedformula, alt_formula, alt_glmformula,
+      alt_nocovsformula), .remove_indiv_term, correction.indiv = correction.indiv)
+    if (!identical(noind_set[[1]], usedformula)) {
+      usedformula <- noind_set[[1]]
+      alt_formula <- noind_set[[2]]
+      alt_glmformula <- noind_set[[3]]
+      alt_nocovsformula <- noind_set[[4]]
+      if (!quiet.mil) {
+        message("\nDropping individual identity term from the ", vrate_names[vrate],
+          " model: ", sole_indivs, " of ", vind, " individuals have only one transition.")
+      }
+    }
+  }
+  
   ran_cat_nums <- c(0, 0, 0, 0, 0, 0)
   
   if (!is.na(dist)) {
@@ -3596,7 +3621,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   
   if (usedformula != "none") {
     global.model <- .levindurosier(usedformula, subdata, approach, dist, truncz,
-      zero, vrate, quiet, quiet.mil, FALSE,　zi.random = zi.random)
+      zero, vrate, quiet, quiet.mil, FALSE, zi.random = zi.random)
   } else {
     global.model <- 1
     vind <- 0
@@ -3618,7 +3643,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         return(found_vals)
       })
       
-      if (any(which(ran_cat_nums == max(ran_cat_nums))) == 1) {
+      if (which.max(ran_cat_nums) == 1) {
         noind.model <- usedformula
         
         cor_indiv <- apply(as.matrix(c(1:4)), 1, function(X) {grepl(correction.indiv[X], noind.model, fixed = TRUE)})
@@ -3634,7 +3659,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
             zi.random = zi.random)
         }
-      } else if (any(which(ran_cat_nums == max(ran_cat_nums))) == 3) {
+      } else if (which.max(ran_cat_nums) == 3) {
         nopat.model <- usedformula
         
         cor_patch <- apply(as.matrix(c(1:4)), 1, function(X) {grepl(correction.patch[X], nopat.model, fixed = TRUE)})
@@ -3650,7 +3675,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             truncz, zero, vrate, quiet, quiet.mil, TRUE, finality,
             zi.random = zi.random)
         }
-      } else if (any(which(ran_cat_nums == max(ran_cat_nums))) == 2) {
+      } else if (which.max(ran_cat_nums) == 2) {
         noyr.model <- usedformula
         
         cor_year <- apply(as.matrix(c(1:4)), 1, function(X) {grepl(correction.year[X], noyr.model, fixed = TRUE)})
@@ -4015,10 +4040,93 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
       }
     }
   }
+  
+  # If the best-fit model's individual identity SD is implausibly large, the
+  # term cannot be estimated (for example, survival, where each individual
+  # dies only once), so refit without it
+  if (approach == "mixed" && !indiv_retry && random_cats[1] != "none" &&
+      .indiv_sd(model_bf, random_cats[1]) > 5) {
+    noind_set <- lapply(list(usedformula, alt_formula, alt_glmformula,
+      alt_nocovsformula), .remove_indiv_term, correction.indiv = correction.indiv)
+    if (!identical(noind_set[[1]], usedformula)) {
+      if (!quiet.mil) {
+        message("\nBest-fit ", vrate_names[vrate], " model has an implausibly ",
+          "large individual identity variance. Refitting without that term.")
+      }
+      
+      return(.headmaster_ritual(vrate = vrate, approach = approach, dist = dist,
+        zero = zero, truncz = truncz, quiet = quiet, quiet.mil = quiet.mil,
+        usedformula = noind_set[[1]], subdata = subdata, vind = vind,
+        vtrans = vtrans, suite = suite, global.only = global.only,
+        criterion = criterion, bestfit = bestfit,
+        correction.patch = correction.patch, correction.year = correction.year,
+        correction.indiv = correction.indiv, alt_formula = noind_set[[2]],
+        alt_nocovsformula = noind_set[[4]], alt_glmformula = noind_set[[3]],
+        extra_fac = extra_fac, noterms = noterms, null_model = null_model,
+        random_cats = random_cats, sole_indivs = sole_indivs,
+        zi.random = zi.random, indiv_retry = TRUE))
+    }
+  }
+  
   output <- list(model = global.model, ind = vind, trans = vtrans,
                  bf_model = model_bf, null_model = model_null, table = model_table)
   
   return(output)
+}
+
+#' Remove the Individual Identity Term From a Model Formula
+#' 
+#' Function \code{.remove_indiv_term()} removes the individual identity random
+#' term from a model formula written as a character string, using the same
+#' strings that \code{.headmaster_ritual()} uses in its fallbacks.
+#' 
+#' @name .remove_indiv_term
+#' 
+#' @param usedformula The formula, as a character string, or \code{NA}.
+#' @param correction.indiv The vector of strings matching the individual term.
+#' 
+#' @return The formula without the individual identity term.
+#' 
+#' @keywords internal
+#' @noRd
+.remove_indiv_term <- function(usedformula, correction.indiv) {
+  if (length(usedformula) != 1 || is.na(usedformula) || !is.character(usedformula) ||
+      usedformula == "none") return(usedformula)
+  for (ci in correction.indiv) {
+    if (grepl(ci, usedformula, fixed = TRUE)) {
+      usedformula <- gsub(ci, "", usedformula, fixed = TRUE)
+      break
+    }
+  }
+  usedformula <- sub("~\\s*\\+\\s*", "~ ", usedformula)
+  if (grepl("~\\s*$", usedformula)) usedformula <- paste(trimws(usedformula), "1")
+  return(usedformula)
+}
+
+#' Standard Deviation of the Individual Identity Random Term
+#' 
+#' Function \code{.indiv_sd()} returns the standard deviation of the
+#' individual identity random intercept in an \code{lme4} or \code{glmmTMB}
+#' model, or \code{0} if the model has no such term.
+#' 
+#' @name .indiv_sd
+#' 
+#' @param model A fitted model.
+#' @param indiv The name of the individual identity variable.
+#' 
+#' @return A single numeric value.
+#' 
+#' @keywords internal
+#' @noRd
+.indiv_sd <- function(model, indiv) {
+  if (!inherits(model, c("merMod", "glmmTMB"))) return(0)
+  vc <- tryCatch(lme4::VarCorr(model), error = function(e) NULL)
+  if (is.null(vc)) return(0)
+  if (inherits(model, "glmmTMB")) vc <- vc$cond
+  if (!is.element(indiv, names(vc))) return(0)
+  out <- max(attr(vc[[indiv]], "stddev"), na.rm = TRUE)
+  if (!is.finite(out)) out <- 0
+  return(out)
 }
 
 #' Core Global Model Builder for .headmaster_ritual()
