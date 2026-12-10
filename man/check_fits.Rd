@@ -83,4 +83,6 @@ check_fits(cyp_mod)
 \code{\link{modelsearch}()}
 
 \code{\link{refit_vrm}()}
+
+\code{\link{drop_data}()}
 }

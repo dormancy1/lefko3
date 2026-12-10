@@ -11,6 +11,13 @@
   
 * Function modelsearch() can now remove random terms from the zero components
   of zero-inflated models.
+  
+* Function modelsearch() now assesses whether to drop random individual identity
+  on the basis of the proportion of individuals that have a single transition.
+  
+* Function drop_data() now slims down lefkoMod and lefkoModList objects by
+  eliminating data subsets and realigning the saved workspace to the global
+  workspace.
 
 ## USER VISIBLE CHANGES
 

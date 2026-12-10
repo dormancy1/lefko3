@@ -113,4 +113,6 @@ check_fits(cyp_mod2)
 \code{\link{modelsearch}()}
 
 \code{\link{check_fits}()}
+
+\code{\link{drop_data}()}
 }

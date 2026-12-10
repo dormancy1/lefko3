@@ -762,3 +762,10 @@ lathmat3ln <- flefko3(year = "all", patch = "all", stageframe = lathframeln,
 }
 
 }
+\seealso{
+\code{\link{check_fits}()}
+
+\code{\link{drop_data}()}
+
+\code{\link{refit_vrm}()}
+}

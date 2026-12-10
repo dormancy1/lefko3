@@ -553,6 +553,10 @@
 #' variable within the dataset. The default for these options is always
 #' \code{FALSE}.
 #' 
+#' @seealso \code{\link{check_fits}()}
+#' @seealso \code{\link{drop_data}()}
+#' @seealso \code{\link{refit_vrm}()}
+#' 
 #' @examples
 #' \donttest{
 #' data(lathyrus)
@@ -4092,14 +4096,17 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
 .remove_indiv_term <- function(usedformula, correction.indiv) {
   if (length(usedformula) != 1 || is.na(usedformula) || !is.character(usedformula) ||
       usedformula == "none") return(usedformula)
+  
   for (ci in correction.indiv) {
     if (grepl(ci, usedformula, fixed = TRUE)) {
       usedformula <- gsub(ci, "", usedformula, fixed = TRUE)
       break
     }
   }
+  
   usedformula <- sub("~\\s*\\+\\s*", "~ ", usedformula)
   if (grepl("~\\s*$", usedformula)) usedformula <- paste(trimws(usedformula), "1")
+  
   return(usedformula)
 }
 
@@ -6242,6 +6249,7 @@ vrm_import <- function(years = NULL, patches = c(1), groups = c(0),
 #' 
 #' @seealso \code{\link{modelsearch}()}
 #' @seealso \code{\link{check_fits}()}
+#' @seealso \code{\link{drop_data}()}
 #' 
 #' @examples
 #' \donttest{
@@ -6449,6 +6457,7 @@ refit_vrm <- function(modelsuite, vitalrate, drop = NULL, zi_random = TRUE,
 #' 
 #' @seealso \code{\link{modelsearch}()}
 #' @seealso \code{\link{refit_vrm}()}
+#' @seealso \code{\link{drop_data}()}
 #' 
 #' @examples
 #' \donttest{
@@ -6527,5 +6536,169 @@ check_fits <- function(modelsuite, max_sd = 5) {
   out <- do.call(rbind, lapply(vr, one_rate))
   rownames(out) <- NULL
   return(out)
+}
+
+#' Remove Stored Data from Vital Rate Model Output
+#' 
+#' Function \code{drop_data()} removes the data stored in a \code{lefkoMod} or
+#' \code{lefkoModList} object created by \code{\link{modelsearch}()}. This
+#' includes the \code{subdata} element, which holds the data subsets used to
+#' estimate each vital rate, and, by default, the copies of those subsets that
+#' each fitted model carries in the environment of its formula. Use it once
+#' all checks and refits are finished, to make the object smaller in memory
+#' and on disk.
+#' 
+#' @name drop_data
+#' 
+#' @param modelsuite A \code{lefkoMod} or \code{lefkoModList} object.
+#' @param envs A logical value indicating whether to also detach the formula
+#' environments of the fitted models, which hold further copies of the data
+#' subsets and of the global models. Defaults to \code{TRUE}.
+#' 
+#' @return An object of the same class as \code{modelsuite}, without the
+#' \code{subdata} element. The best-fit models, model tables, and all other
+#' elements are kept, and can be used to create matrices as before.
+#' 
+#' @section Notes:
+#' Functions \code{\link{refit_vrm}()} and \code{\link{check_fits}()} with
+#' refitting need the stored data, so run them before \code{drop_data()}.
+#' 
+#' Detaching formula environments sets them to the global environment. The
+#' models themselves keep their own model frames, so coefficients, variance
+#' components, and summaries are unaffected. Functions that re-evaluate the
+#' original model call, such as \code{update()} or \code{MuMIn::get.models()},
+#' will no longer find the data.
+#' 
+#' @seealso \code{\link{modelsearch}()}
+#' @seealso \code{\link{refit_vrm}()}
+#' @seealso \code{\link{check_fits}()}
+#' 
+#' @examples
+#' data(cypdata)
+#' 
+#' sizevector <- c(0, 0, 0, 0, 0, 0, 1, 2.5, 4.5, 8, 17.5)
+#' stagevector <- c("SD", "P1", "P2", "P3", "SL", "D", "XSm", "Sm", "Md", "Lg",
+#'   "XLg")
+#' repvector <- c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+#' obsvector <- c(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1)
+#' matvector <- c(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1)
+#' immvector <- c(0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0)
+#' propvector <- c(1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+#' indataset <- c(0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1)
+#' binvec <- c(0, 0, 0, 0, 0, 0.5, 0.5, 1, 1, 2.5, 7)
+#' 
+#' cypframe_raw <- sf_create(sizes = sizevector, stagenames = stagevector,
+#'   repstatus = repvector, obsstatus = obsvector, matstatus = matvector,
+#'   propstatus = propvector, immstatus = immvector, indataset = indataset,
+#'   binhalfwidth = binvec)
+#' 
+#' cypraw_v1 <- verticalize3(data = cypdata, noyears = 6, firstyear = 2004,
+#'   patchidcol = "patch", individcol = "plantid", blocksize = 4,
+#'   sizeacol = "Inf2.04", sizebcol = "Inf.04", sizeccol = "Veg.04",
+#'   repstracol = "Inf.04", repstrbcol = "Inf2.04", fecacol = "Pod.04",
+#'   stageassign = cypframe_raw, stagesize = "sizeadded", NAas0 = TRUE,
+#'   NRasRep = TRUE)
+#' 
+#' cypmodels <- modelsearch(cypraw_v1, historical = FALSE, approach = "glm",
+#'   vitalrates = c("surv", "fec"), sizedist = "gaussian", fecdist = "poisson",
+#'   suite = "size", size = c("size3added", "size2added", "size1added"),
+#'   quiet = "partial")
+#' 
+#' cypmodels_small <- drop_data(cypmodels)
+#' names(cypmodels_small)
+#' 
+#' @export drop_data
+drop_data <- function(modelsuite, envs = TRUE) {
+  if (length(envs) != 1 || !is.logical(envs) || is.na(envs)) {
+    stop("Argument envs must be TRUE or FALSE.", call. = FALSE)
+  }
+  
+  if (inherits(modelsuite, "lefkoModList")) {
+    out <- lapply(modelsuite, drop_data, envs = envs)
+    attributes(out) <- attributes(modelsuite)
+    return(out)
+  }
+  if (!inherits(modelsuite, "lefkoMod")) {
+    stop("Argument modelsuite must be a lefkoMod or lefkoModList object.",
+      call. = FALSE)
+  }
+  
+  modelsuite$subdata <- NULL
+  
+  if (envs) {
+    for (i in seq_along(modelsuite)) {
+      if (is.null(modelsuite[[i]])) next
+      modelsuite[[i]] <- .detach_envs(modelsuite[[i]])
+    }
+  }
+  
+  return(modelsuite)
+}
+
+#' Reset Formula Environments Within an Object
+#' 
+#' Function \code{.detach_envs()} searches an object, including its list
+#' elements, attributes, and S4 slots, and sets the environment of every
+#' formula and terms object to the global environment. Environments
+#' themselves, such as reference class fields, are never entered or modified.
+#' 
+#' @name .detach_envs
+#' 
+#' @param x Any R object.
+#' @param depth The current depth of the search, used to stop runaway
+#' recursion.
+#' 
+#' @return The object \code{x}, with formula environments reset.
+#' 
+#' @keywords internal
+#' @noRd
+.detach_envs <- function(x, depth = 0L) {
+  if (depth > 25L || is.environment(x) || is.function(x) || is.symbol(x) ||
+      is.null(x)) {
+    return(x)
+  }
+  
+  if (inherits(x, "formula") || !is.null(attr(x, ".Environment"))) {
+    attr(x, ".Environment") <- globalenv()
+  }
+  
+  if (is.call(x) && !inherits(x, "formula")) {
+    # Calls can hold evaluated formula objects, such as the formula argument
+    # in the call stored by lme4 and glmmTMB
+    # Only nested calls and formulas are entered; this also skips empty
+    # arguments, as in x[, 1]
+    for (i in seq_along(x)) {
+      if (is.call(x[[i]])) x[[i]] <- .detach_envs(x[[i]], depth + 1L)
+    }
+    return(x)
+  }
+  
+  if (isS4(x)) {
+    for (sn in methods::slotNames(x)) {
+      sv <- methods::slot(x, sn)
+      if (is.environment(sv)) next
+      methods::slot(x, sn, check = FALSE) <- .detach_envs(sv, depth + 1L)
+    }
+  } else if (is.list(x) && !is.data.frame(x)) {
+    # Work on the unclassed list, so that class methods for [[<- are not used
+    cls <- oldClass(x)
+    x <- unclass(x)
+    for (i in seq_along(x)) {
+      if (!is.null(x[[i]])) x[[i]] <- .detach_envs(x[[i]], depth + 1L)
+    }
+    oldClass(x) <- cls
+  }
+  
+  att <- attributes(x)
+  skip <- c("names", "dim", "dimnames", "row.names", "class", ".Environment",
+    "levels", "tsp")
+  for (an in setdiff(names(att), skip)) {
+    if (isS4(x) && is.element(an, methods::slotNames(x))) next
+    av <- att[[an]]
+    if (is.environment(av) || is.null(av)) next
+    attr(x, an) <- .detach_envs(av, depth + 1L)
+  }
+  
+  return(x)
 }
 
