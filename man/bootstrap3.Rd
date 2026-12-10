@@ -65,7 +65,8 @@ identity in the data frame. Defaults to \code{"individ"}.}
 
 \item{rename}{A logical value indicating whether to rename individuals as
 unique when bootstrapping by individual, even if that individual had been
-previously chosen. Defaults to \code{TRUE}.}
+previously chosen. Ignored if \code{by_indiv = FALSE}. Defaults to
+\code{TRUE}.}
 }
 \value{
 A list of class \code{hfvlist}, which is composed of data frames of

@@ -27,6 +27,9 @@
 * Function modelsearch() now removes invariant fixed terms automatically from
   global model definitions.
   
+* Function modelsearch() now refits without individual identity when the
+  best-fit mixed model fails to fit."
+  
 ## BUG FIXES
 
 * Start vector now resets in stochastic runs of f_projection3() when sparse

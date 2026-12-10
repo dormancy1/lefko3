@@ -4045,17 +4045,24 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
     }
   }
   
-  # If the best-fit model's individual identity SD is implausibly large, the
-  # term cannot be estimated (for example, survival, where each individual
-  # dies only once), so refit without it
+  # If the best-fit model failed to fit, or its individual identity SD is
+  # implausibly large, the term may not be estimable (for example, survival,
+  # where each individual dies only once), so refit without it
+  bf_failed <- inherits(model_bf, c("merMod", "glmmTMB")) &&
+    is.na(tryCatch(as.numeric(stats::logLik(model_bf)), error = function(e) NA))
+  
   if (approach == "mixed" && !indiv_retry && random_cats[1] != "none" &&
-      .indiv_sd(model_bf, random_cats[1]) > 5) {
+      (bf_failed || .indiv_sd(model_bf, random_cats[1]) > 5)) {
+    
     noind_set <- lapply(list(usedformula, alt_formula, alt_glmformula,
       alt_nocovsformula), .remove_indiv_term, correction.indiv = correction.indiv)
+    
     if (!identical(noind_set[[1]], usedformula)) {
       if (!quiet.mil) {
-        message("\nBest-fit ", vrate_names[vrate], " model has an implausibly ",
-          "large individual identity variance. Refitting without that term.")
+        message("\nBest-fit ", vrate_names[vrate], " model ",
+          if (bf_failed) "failed to fit" else
+            "has an implausibly large individual identity variance",
+          ". Refitting without the individual identity term.")
       }
       
       return(.headmaster_ritual(vrate = vrate, approach = approach, dist = dist,
