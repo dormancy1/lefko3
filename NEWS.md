@@ -30,6 +30,8 @@
 * Function modelsearch() now refits without individual identity when the
   best-fit mixed model fails to fit."
   
+* Vignette updates.
+  
 ## BUG FIXES
 
 * Start vector now resets in stochastic runs of f_projection3() when sparse

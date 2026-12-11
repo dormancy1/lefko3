@@ -279,50 +279,7 @@ lathmodels3ipm <- modelsearch(lathvertipm, historical = TRUE, approach = "mixed"
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
-#> Developing global model of observation probability...
-#> 
-#> Global model of observation probability developed. Proceeding with model dredge...
-#> 
-#> Developing global model of primary size...
-#> 
-#> Global model of primary size developed. Proceeding with model dredge...
-#> 
-#> Developing global model of fecundity...
-#> 
-#> Global model of fecundity developed. Proceeding with model dredge...
-#> 
-#> Developing global model of juvenile survival probability...
-#> 
-#> Global model of juvenile survival probability developed. Proceeding with model dredge...
-#> Warning: Juvenile maturity status in time t+1 appears to be constant (1). Setting to constant.
-#> 
-#> Developing global model of juvenile observation probability...
-#> 
-#> Global model of juvenile observation probability developed. Proceeding with model dredge...
-#> 
-#> Developing global model of juvenile primary size...
-#> 
-#> Global model estimation failed. Dropping individual identity term.
-#> 
-#> Redeveloping global model of juvenile primary size...
-#> 
-#> Global model of juvenile primary size developed. Proceeding with model dredge...
-#> 
-#> Finished selecting best-fit models.
-#summary(lathmodels3ipm)
-```
-  
-  <p style="text-indent: 20px">We see here, as before, that status in occasion *t*-1 exerts an influence on some vital rates, particularly survival to occasion *t*+1, size in occasion *t*+1, and the conditional portion of fecundity. So, the historical IPM is the correct choice here. Accuracy is also quite high for adult survival and juvenile and adult observation, but quite poor for primary size and fecundity.</p>
-  
-  <p style="text-indent: 20px">We will also create an ahistorical IPM for comparison. For that purpose, we will create the ahistorical linear model set.</p>
-
-``` r
-lathmodels2ipm <- modelsearch(lathvertipm, historical = FALSE, 
-  approach = "mixed", suite = "main", 
-  vitalrates = c("surv", "obs", "size", "fec"), juvestimate = "Sdl", 
-  bestfit = "AICc&k", sizedist = "gaussian", fecdist = "negbin", 
-  fec.zero = TRUE, indiv = "individ", year = "year2", year.as.random = TRUE, 
-  juvsize = TRUE, quiet = "partial")
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -340,20 +297,110 @@ lathmodels2ipm <- modelsearch(lathvertipm, historical = FALSE,
 #> 
 #> Global model of fecundity developed. Proceeding with model dredge...
 #> 
+#> Dropping individual identity term from the juvenile survival model: 281 of 281 individuals have only one transition.
+#> 
 #> Developing global model of juvenile survival probability...
 #> 
 #> Global model of juvenile survival probability developed. Proceeding with model dredge...
 #> Warning: Juvenile maturity status in time t+1 appears to be constant (1). Setting to constant.
 #> 
+#> Dropping individual identity term from the juvenile observation model: 210 of 210 individuals have only one transition.
+#> 
 #> Developing global model of juvenile observation probability...
 #> 
 #> Global model of juvenile observation probability developed. Proceeding with model dredge...
 #> 
+#> Dropping individual identity term from the juvenile size model: 193 of 193 individuals have only one transition.
+#> 
 #> Developing global model of juvenile primary size...
 #> 
-#> Global model estimation failed. Dropping individual identity term.
+#> Global model of juvenile primary size developed. Proceeding with model dredge...
 #> 
-#> Redeveloping global model of juvenile primary size...
+#> Finished selecting best-fit models.
+#summary(lathmodels3ipm)
+```
+  
+  <p style="text-indent: 20px">We see here, as before, that status in occasion *t*-1 exerts an influence on some vital rates, particularly survival to occasion *t*+1, size in occasion *t*+1, and the conditional portion of fecundity. So, the historical IPM is the correct choice here. Accuracy is also quite high for adult survival and juvenile and adult observation, but quite poor for primary size and fecundity. However, we also see evidence of problems with the models. Let's see if any need to be refit.</p>
+
+``` r
+check_fits(lathmodels3ipm)
+#>         vitalrate candidates failed degenerate
+#> 1        survival         16      0      FALSE
+#> 2     observation         16      0      FALSE
+#> 3            size         16      0       TRUE
+#> 4       fecundity        256     21      FALSE
+#> 5    juv_survival          2      0      FALSE
+#> 6 juv_observation          2      0      FALSE
+#> 7        juv_size          2      0      FALSE
+```
+  <p style="text-indent: 20px">The result shows that fecundity modeling involved many failed models. Further, the size model appears degenerate, most likely because of the year term, which has an extremely high standard deviation. Let's refit those 2 models.</p>
+
+``` r
+lathmodels3ipm2 <- refit_vrm(lathmodels3ipm, "fecundity", zi_random = FALSE)
+lathmodels3ipm2 <- refit_vrm(lathmodels3ipm2, "size", drop = "(1 | year2)")
+
+#summary(lathmodels3ipm2)
+check_fits(lathmodels3ipm2)
+#>         vitalrate candidates failed degenerate
+#> 1        survival         16      0      FALSE
+#> 2     observation         16      0      FALSE
+#> 3            size         16      0      FALSE
+#> 4       fecundity        256      8      FALSE
+#> 5    juv_survival          2      0      FALSE
+#> 6 juv_observation          2      0      FALSE
+#> 7        juv_size          2      0      FALSE
+```
+  
+  <p style="text-indent: 20px">That appeared to clear up most of the issues. Let's proceed with this new set.</p>
+  
+  <p style="text-indent: 20px">We will also create an ahistorical IPM for comparison. For that purpose, we will create the ahistorical linear model set.</p>
+
+``` r
+lathmodels2ipm <- modelsearch(lathvertipm, historical = FALSE, 
+  approach = "mixed", suite = "main", 
+  vitalrates = c("surv", "obs", "size", "fec"), juvestimate = "Sdl", 
+  bestfit = "AICc&k", sizedist = "gaussian", fecdist = "negbin", 
+  fec.zero = TRUE, indiv = "individ", year = "year2", year.as.random = TRUE, 
+  juvsize = TRUE, quiet = "partial")
+#> 
+#> Developing global model of survival probability...
+#> 
+#> Global model of survival probability developed. Proceeding with model dredge...
+#> 
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> 
+#> Developing global model of survival probability...
+#> 
+#> Global model of survival probability developed. Proceeding with model dredge...
+#> 
+#> Developing global model of observation probability...
+#> 
+#> Global model of observation probability developed. Proceeding with model dredge...
+#> 
+#> Developing global model of primary size...
+#> 
+#> Global model of primary size developed. Proceeding with model dredge...
+#> 
+#> Developing global model of fecundity...
+#> 
+#> Global model of fecundity developed. Proceeding with model dredge...
+#> 
+#> Dropping individual identity term from the juvenile survival model: 281 of 281 individuals have only one transition.
+#> 
+#> Developing global model of juvenile survival probability...
+#> 
+#> Global model of juvenile survival probability developed. Proceeding with model dredge...
+#> Warning: Juvenile maturity status in time t+1 appears to be constant (1). Setting to constant.
+#> 
+#> Dropping individual identity term from the juvenile observation model: 210 of 210 individuals have only one transition.
+#> 
+#> Developing global model of juvenile observation probability...
+#> 
+#> Global model of juvenile observation probability developed. Proceeding with model dredge...
+#> 
+#> Dropping individual identity term from the juvenile size model: 193 of 193 individuals have only one transition.
+#> 
+#> Developing global model of juvenile primary size...
 #> 
 #> Global model of juvenile primary size developed. Proceeding with model dredge...
 #> 
@@ -366,13 +413,13 @@ lathmodels2ipm <- modelsearch(lathvertipm, historical = FALSE,
   <p style="text-indent: 20px">We will now create the historical suite of matrices covering the years of study. These matrices will be extremely large, but they are sparse and we will build them in sparse format, so they should not take too much memory.</p>
 
 ``` r
-lathmat3ipm <- flefko3(stageframe = lathframeipm, modelsuite = lathmodels3ipm,
+lathmat3ipm <- flefko3(stageframe = lathframeipm, modelsuite = lathmodels3ipm2,
   supplement = lathsupp3, data = lathvertipm, reduce = FALSE,
   sparse_output = TRUE)
 #summary(lathmat3ipm, check_cycle = FALSE)
 ```
   
-  <p style="text-indent: 20px">These are giant matrices. With 10,609 rows and columns, there are a total of 112,550,881 elements per matrix. But they are also amazingly sparse - with approximately 960,209 elements estimated per matrix, only 0.9% of elements per matrix are non-zero. The survival probability sums all look good, so we appear to have no problems with overly large given and proxy survival transitions provided through our supplemental tables. Let's now build the ahistorical IPMs.</p>
+  <p style="text-indent: 20px">These are giant matrices. With 10,609 rows and columns, there are a total of 112,550,881 elements per matrix. But they are also amazingly sparse - with approximately 972,273 elements estimated per matrix, only 0.9% of elements per matrix are non-zero. The survival probability sums all look good, so we appear to have no problems with overly large given and proxy survival transitions provided through our supplemental tables. Let's now build the ahistorical IPMs.</p>
 
 ``` r
 lathmat2ipm <- flefko2(stageframe = lathframeipm, modelsuite = lathmodels2ipm,
@@ -389,7 +436,7 @@ image3(lathmat2ipm, used = 1)
 #> [[1]]
 ```
 
-![Figure 6.2. Image of ahistorical projection matrix](Ch6.12-1.png)
+![Figure 6.2. Image of ahistorical projection matrix](Ch6.14-1.png)
   
   <p style="text-indent: 20px">Now the historical plot.</p>
 
@@ -398,7 +445,7 @@ image3(lathmat3ipm, used = 1)
 #> [[1]]
 ```
 
-![Figure 6.3. Image of historical projection matrix](Ch6.13-1.png)
+![Figure 6.3. Image of historical projection matrix](Ch6.15-1.png)
   
   <p style="text-indent: 20px">The plots above show that the ahistorical matrix is large but dense, mostly full of non-zero entries (the colored elements correspond to non-zero elements). In contrast, the historical matrix is huge and sparse, mostly full of zeroes with a general pattern to the distribution of non-zero elements.</p>
   
@@ -420,7 +467,7 @@ l3mcond <- cond_hmpm(lath3ipmmean)
   
 #### Step 5. MPM analysis 
   
-  <p style="text-indent: 20px">Now let's estimate and plot the deterministic population growth rate, $\lambda$, for each year. We find that the ahistorical and historical estimates of $\lambda$ are roughly in line with each other. Please note we may also estimate standard errors for lambda, and methods to do so are illustrated in other vignettes (see particularly the vignette on *Cypripedium candidum* function-based MPMs). We will not do so here because the historical IPM will be too large in bootstrapped form.</p>
+  <p style="text-indent: 20px">Now let's estimate and plot the deterministic population growth rate, $\lambda$, for each year. We find that the historical estimates of $\lambda$ lose some of the variability in the ahistorical estimates, but are nonetheless in line with each other. Please note we may also estimate standard errors for lambda, and methods to do so are illustrated in other vignettes (see particularly the vignette on *Cypripedium candidum* function-based MPMs). We will not do so here because the historical IPM will be too large in bootstrapped form.</p>
 
 ``` r
 ipm2lambda <- lambda3(lathmat2ipm)
@@ -433,26 +480,26 @@ legend("bottomleft", c("ahistorical", "historical"), lty = c(1, 2),
   col = c("black", "red"), lwd = 2, bty = "n")
 ```
 
-![Figure 6.4. Ahistorical vs. historical lambda](Ch6.16-1.png)
+![Figure 6.4. Ahistorical vs. historical lambda](Ch6.18-1.png)
   
   <p style="text-indent: 20px">Let's now look at $\lambda$ for the mean matrices and compare with the stochastic growth rate, $a = \text{log} \lambda _{S}$. We will set the number of simulations low in the historical case in order to keep the amount of memory used and computation time low, because the size of the historical matrices will use up plenty of both (the default is 10,000). We will also set the seed for the random number generator to make our results reproducible.</p>
 
 ``` r
 lambda3(lath2ipmmean)
 #>   pop patch    lambda
-#> 1   1     1 0.8859165
+#> 1   1     1 0.8760284
 lambda3(lath3ipmmean)
 #>   pop patch    lambda
-#> 1   1     1 0.9529221
+#> 1   1     1 0.9354116
 
 set.seed(42)
 slambda3(lathmat2ipm)
 #>   pop patch          a        var        sd          se
-#> 1   1     1 -0.1252019 0.05121248 0.2263018 0.002263018
+#> 1   1     1 -0.1364124 0.05099997 0.2258317 0.002258317
 set.seed(42)
 slambda3(lathmat3ipm, times = 1000)
-#>   pop patch           a        var        sd         se
-#> 1   1     1 -0.05140694 0.04279449 0.2068683 0.00654175
+#>   pop patch           a         var          sd           se
+#> 1   1     1 -0.06670407 2.74375e-06 0.001656427 5.238081e-05
 ```
   
   <p style="text-indent: 20px">The historical growth rate is larger than the ahistorical in both deterministic and stochastic analyses, although all four numbers suggest a declining population. Now let's compare the stable stage distribution from both the ahistorical and historical mean MPMs.</p>
@@ -476,7 +523,7 @@ legend("topright", c("det ahist", "det hist", "sto ahist", "sto hist"),
   col = c("black", "orangered", "grey", "darkred"), pch = 15, bty = "n")
 ```
 
-![Figure 6.5. Ahistorical vs. historically-corrected stable stage distribution](Ch6.18-1.png)
+![Figure 6.5. Ahistorical vs. historically-corrected stable stage distribution](Ch6.20-1.png)
 
 ``` r
 par(lty = lty.o) # This statement returns plot parameters to the default
@@ -513,7 +560,7 @@ legend("topright", c("det ahist", "det hist", "sto ahist", "sto hist"),
   col = c("black", "orangered", "grey", "darkred"), pch = 15, bty = "n")
 ```
 
-![Figure 6.6. Ahistorical vs. historically-corrected elasticity of lambda to stage](Ch6.19-1.png)
+![Figure 6.6. Ahistorical vs. historically-corrected elasticity of lambda to stage](Ch6.21-1.png)
 
 ``` r
 par(lty = lty.o) # This statement returns plot parameters to the default

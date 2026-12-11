@@ -4134,13 +4134,36 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
 #' @noRd
 .indiv_sd <- function(model, indiv) {
   if (!inherits(model, c("merMod", "glmmTMB"))) return(0)
+  if (.identity_link(model)) return(0)
+  
   vc <- tryCatch(lme4::VarCorr(model), error = function(e) NULL)
   if (is.null(vc)) return(0)
   if (inherits(model, "glmmTMB")) vc <- vc$cond
   if (!is.element(indiv, names(vc))) return(0)
   out <- max(attr(vc[[indiv]], "stddev"), na.rm = TRUE)
   if (!is.finite(out)) out <- 0
+  
   return(out)
+}
+
+#' Check Whether a Model Uses the Identity Link
+#' 
+#' Function \code{.identity_link()} returns \code{TRUE} if a model uses the
+#' identity link, as in Gaussian models. Random-effect standard deviations in
+#' such models are on the scale of the response, so they cannot be compared to
+#' a fixed threshold.
+#' 
+#' @name .identity_link
+#' 
+#' @param model A fitted model.
+#' 
+#' @return A logical value.
+#' 
+#' @keywords internal
+#' @noRd
+.identity_link <- function(model) {
+  fam <- tryCatch(stats::family(model), error = function(e) NULL)
+  !is.null(fam) && identical(fam$link, "identity")
 }
 
 #' Core Global Model Builder for .headmaster_ritual()
@@ -6449,7 +6472,9 @@ refit_vrm <- function(modelsuite, vitalrate, drop = NULL, zi_random = TRUE,
 #' model tables.}
 #' \item{failed}{The number of candidate models with inestimable log-likelihood.}
 #' \item{degenerate}{\code{TRUE} if any random-effect standard deviation in
-#' the best-fit model exceeds \code{max_sd}.}
+#' the best-fit model exceeds \code{max_sd}. Always \code{FALSE} for models
+#' with the identity link, such as Gaussian models, whose standard deviations
+#' are on the scale of the response.}
 #' 
 #' @section Notes:
 #' A random-effect standard deviation much larger than about 5 on the logit or
@@ -6531,7 +6556,7 @@ check_fits <- function(modelsuite, max_sd = 5) {
       failed <- as.integer(is.na(tryCatch(as.numeric(stats::logLik(m)),
         error = function(e) NA)))
     }
-    sds <- tryCatch({
+    sds <- if (.identity_link(m)) NULL else tryCatch({
       vc <- lme4::VarCorr(m)
       if (inherits(m, "glmmTMB")) vc <- c(vc$cond, vc$zi)
       unlist(lapply(vc, attr, "stddev"))

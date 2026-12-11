@@ -180,19 +180,28 @@ lathmodelsln2p <- modelsearch(lathvertln, historical = FALSE,
   indiv = "individ", patch = "patchid", year = "year2", age = "obsage",
   test.age = TRUE, year.as.random = TRUE, patch.as.random = TRUE,
   show.model.tables = TRUE, fec.zero = TRUE, quiet = "partial")
-
-#summary(lathmodelsln2)
-#summary(lathmodelsln2p)
 ```
   
   <p style="text-indent: 20px">The output can be rather verbose, and so we have limited it with `quiet = "partial"`. The function was developed to provide text marker posts of what the function is doing and what it has accomplished, as well as to show all warnings from all workhorse functions used. Because we used the `mixed` approach here, this includes warnings originating from estimating mixed linear models with package `lme4` [@bates_fitting_2015] and, in the case of fecundity, the package `glmmTMB` [@brooks_glmmtmb_2017]. It also shows warnings originating from the `dredge()` function of package `MuMIn` [@barton_mumin_2014], which is the core function used in model building and AICc estimation. We encourage users to get familiar with interpreting these warnings and assessing the degree to which they impact their own analyses.</p>
   
-  <p style="text-indent: 20px">A look at the summaries shows that the best-fit models vary in complexity. Age is important in size, reproductive status, and fecundity in both the population-only model set as well as the patch model set. For example, the conditional model for fecundity is influenced by size and age in the current year, as well as by patch, individual identity, and year, while observation status is not influenced by age. We can see these models explicitly, as well as the model tables developed, by calling them directly from the lefkoMod object. The accuracy of many of our models is high, but some are mid-range and juvenile size is abysmally low, meaning that it is likely that we have not included some important factors accounting for variability in at least some of our vital rates.</p>
+  <p style="text-indent: 20px">Let's check the fits of the chosen models.</p>
+```{r Ch8.10}
+check_fits(lathmodelsln2)
+check_fits(lathmodelsln2p)
+```
+  
+  <p style="text-indent: 20px">These models look very good, so let's look at the summaries.</p>
+```{r Ch8.11}
+#summary(lathmodelsln2)
+#summary(lathmodelsln2p)
+```
+  
+  <p style="text-indent: 20px">The 2 summaries show that the best-fit models vary in complexity. Age is important in size, reproductive status, and fecundity in both the population-only model set as well as the patch model set. For example, the conditional model for fecundity is influenced by size and age in the current year, as well as by patch, individual identity, and year, while observation status is not influenced by age. We can see these models explicitly, as well as the model tables developed, by calling them directly from the lefkoMod object. The accuracy of many of our models is high, but some are mid-range or low, meaning that it is likely that we have not included some important factors accounting for variability in at least some of our vital rates.</p>
   
 #### Step 4. MPM estimation 
   
   <p style="text-indent: 20px">Next, we will estimate the ahistorical sets of matrices. We will match the ahistorical age-by-stage matrix estimation function, `aflefko2()`, with the appropriate ahistorical input, including the ahistorical lefkoMod objects `lathmodelsln2` and `lathmodelsln2p`. Model sets that include historical terms should not be used to create ahistorical matrices, since the coefficients in the best-fit models are estimated assuming a specific model structure that either relies on historical terms or does not. Historical vital rate models may yield biased results if used to construct ahistorical matrices. Also note that `lefko3` does not currently allow the construction of historical age-by-stage MPMs. We will assume a prebreeding model, and set the maximum age to 3, per our dataset, but note that individuals may move past this age with `continue = TRUE`.</p>
-```{r Ch8.10}
+```{r Ch8.12}
 lathmat2age <- aflefko2(year = "all", stageframe = lathframeln,
   modelsuite = lathmodelsln2, data = lathvertln, supplement = lathsupp2,
   final_age = 3, continue = TRUE, reduce = FALSE)
@@ -207,19 +216,19 @@ lathmat2agep <- aflefko2(year = "all", patch = "all", stageframe = lathframeln,
   <p style="text-indent: 20px">The first model set led to the development of three matrices, reflecting the four years of data. The second model set led to the development of 18 matrices, reflecting four years and six patches. The quality control section gives us a sense of the amount of data used to model each vital rate, and also shows us that the survival-transition (`U`) matrices are composed entirely of proper probabilities yielding stage survival probability falling between 0.0 and 1.0. Matrix estimation protocols can sometimes create spurious values, such as stage survival greater than 1.0. Such values can occur for a variety of reasons, but the most common is the inclusion through a supplement table of externally-determined survival probabilities that are too high. Make sure to check your matrix column sums each time you estimate MPMs to prevent this problem. Survival greater than 1.0 can lead to strange effects on metrics of population dynamics.</p>
   
   <p style="text-indent: 20px">We can get a sense of what these matrices look like by visualizing them. Let's use the `image3()` function to look at the first image.</p>
-```{r Ch8.11, fig.cap = "Figure 8.3. Image of first A Matrix"}
+```{r Ch8.13, fig.cap = "Figure 8.3. Image of first A Matrix"}
 image3(lathmat2age, used = 1)
 ```
   
   <p style="text-indent: 20px">The clear squares refer to zero elements, and the red elements refer to non-zero values corresponding to survival transitions and fecundity. The vast number of zeros may be surprising, but this matrix is a supermatrix organized by age first, with stage organizing within-age blocks. The first age is age 1, and includes seedlings but may also include adults, if that is when they were first observed. The number of elements estimated is greater now than in the typical ahistorical MPM, because now we have added age as a major factor for analysis. This matrix is overwhelmingly composed of elements that must be 0, and so it is a rather sparse matrix ((1070.67 + 54)  / 3969 = 28.3% of elements).</p>
   
   <p style="text-indent: 20px">We can view the order of ages and stages using the `agestages` element of the lefkoMat object we produced, as below. Note that our matrix is 63 rows by 63 columns, and this object gives us the exact order used.</p>
-```{r Ch8.12}
+```{r Ch8.14}
 #lathmat2age$agestages
 ```
   
   <p style="text-indent: 20px">Now let's estimate the element-wise arithmetic mean matrices. The first `lefkoMat` object created will include a single mean matrix, while the second will include six patch-level mean matrices followed by a grand mean matrix, yielding seven matrices (remember to look at the `labels` element of the output to see the exact order of matrices).</p>
-```{r Ch8.13}
+```{r Ch8.15}
 lathmat2mean <- lmean(lathmat2age)
 lathmat2pmean <- lmean(lathmat2agep)
 #summary(lathmat2mean)
@@ -229,7 +238,7 @@ lathmat2pmean <- lmean(lathmat2agep)
 #### Step 5. MPM analysis 
   
   <p style="text-indent: 20px">Now let's estimate the deterministic population growth rate $\lambda$, and the stochastic population growth rate, $a = \text{log} \lambda _{S}$, in our age x stage MPM. We'll plot them for comparison, making sure to take the natural exponent of the stochastic growth rate to make it comparable to $\lambda$. We will show the patch means and the grand population mean.</p>
-```{r Ch8.14, fig.cap = "Figure 8.4. Deterministic vs. stochastic lambda"}
+```{r Ch8.16, fig.cap = "Figure 8.4. Deterministic vs. stochastic lambda"}
 lambda2 <- lambda3(lathmat2age)
 lambda2m <- lambda3(lathmat2mean)
 lambda2mp <- lambda3(lathmat2pmean)
@@ -256,7 +265,7 @@ legend("bottomleft", c("patch det mean", "pop det mean", "pop sto"), lty = c(1, 
   <p style="text-indent: 20px">Deterministic and stochastic analyses suggest that the population and all patches are slightly declining, with years and patches generally associated with $\lambda < 1$ and $a = \text{log} \lambda _{S} < 0$. Qualitatively, they agree with the $\lambda$ and $a = \text{log} \lambda _{S}$ estimates from our other *Lathyrus* vignettes.</p>
   
   <p style="text-indent: 20px">We may wish some standard errors for some of these values. Here, we bootstrap the data in order to estimate standard errors for the mean matrix lambda and stochastic lambda. To prevent this exercise from taking too long, we will only conduct 10 bootstrapped replicates.</p>
-```{r Ch8.15}
+```{r Ch8.17}
 set.seed(42)
 lathboot <- bootstrap3(lathvertln, reps = 10)
 
@@ -266,7 +275,7 @@ lathmodelsln2_boot <- modelsearch(lathboot, historical = FALSE,
   bestfit = "AICc&k", sizedist = "gaussian", fecdist = "negbin",
   indiv = "individ", year = "year2", age = "obsage", test.age = TRUE,
   year.as.random = TRUE, patch.as.random = TRUE, show.model.tables = TRUE,
-  fec.zero = TRUE, quiet = "partial")
+  fec.zero = TRUE, quiet = TRUE)
 
 lathmat2age_boot <- aflefko2(year = "all", stageframe = lathframeln,
   modelsuite = lathmodelsln2_boot, data = lathboot, supplement = lathsupp2,
@@ -283,7 +292,7 @@ sd(sl2_boot$a)
 ```
 
   <p style="text-indent: 20px">Now let's look at the stable stage distribution, using the population matrices rather than the patch matrices. The output for the ahistorical MPM is a data frame with matrix of origin, stage name, and stable stage proportion in each row. Because the default output for the `stablestage3()` function will give us the stable distribution of age-stages, we will collapse the output across age to produce a true stable stage distribution.</p>
-```{r Ch8.16, fig.cap = "Figure 8.5. Stable and long-run stage distribution"}
+```{r Ch8.18, fig.cap = "Figure 8.5. Stable and long-run stage distribution"}
 ehrlen2ss <- stablestage3(lathmat2mean)
 ehrlen2ss_s <- stablestage3(lathmat2age, stochastic = TRUE, seed = 42)
 
@@ -311,7 +320,7 @@ legend("topright", c("deterministic", "stochastic"), col = c("black", "red"),
   <p style="text-indent: 20px">The stable stage distribution shows high levels of dormant seeds and mid-sized adults. Small-sized adults comprise the smallest part of the stable age-stage structure. Deterministic and stochastic analyses show more or less the same results.</p>
   
   <p style="text-indent: 20px">Now let's take a look at the reproductive values. We'll go straight to the plots, as with the stable stage distribution.</p>
-```{r Ch8.17, fig.cap = "Figure 8.6. Age-stage reproductive values"}
+```{r Ch8.19, fig.cap = "Figure 8.6. Age-stage reproductive values"}
 ehrlen2rv <- repvalue3(lathmat2mean)
 ehrlen2rv_s <- repvalue3(lathmat2age, stochastic = TRUE, seed = 42)
 
@@ -324,10 +333,10 @@ legend("topleft", c("deterministic", "stochastic"), col = c("black", "red"),
   pch = 15, bty = "n")
 ```
   
-  <p style="text-indent: 20px">We see reproductive values above 0 starting with dormant adults, and generally staying roughly equivalent with minor changes in ages 2 and 3. These patterns hold in both deterministic and stochastic analyses.</p>
+  <p style="text-indent: 20px">We see reproductive values above 0 starting with dormant adults, and generally increasing with size, and slightly with age. These patterns hold in both deterministic and stochastic analyses.</p>
   
   <p style="text-indent: 20px">We will next assess which matrix elements $\lambda$ and $\lambda_S$ are most sensitive to changes in via deterministic and stochastic sensitivity analysis.</p>
-```{r Ch8.18}
+```{r Ch8.20}
 lathmat2msens <- sensitivity3(lathmat2mean)
 lathmat2msens_s <- sensitivity3(lathmat2age, stochastic = TRUE, seed = 42)
 
@@ -344,10 +353,10 @@ which(as.matrix(lathmat2msens_s$ah_sensmats[[1]]) ==
   max(as.matrix(lathmat2msens_s$ah_sensmats[[1]])[which(lathmat2mean$A[[1]] > 0)]))
 ```
   
-  <p style="text-indent: 20px">The highest deterministic value appears to be associated with the transition from flowering size 6 adults in age 3 or higher to dormant adult (element 3762, in column 60, row 45). The stochastic sensitivity analysis suggests element 3888, which is associated with the transition from three-year-old flowering size 8 adults to dormant adult (column 62, row 45). Inspecting the sensitivity matrix (type `lathmat2msens$ah_sensmats[[1]]` to view the full deterministic sensitivity matrix, or `lathmat2msens_s$ah_sensmats[[1]]` to view the full stochastic sensitivity matrix) also shows that transitions near these elements are associated with rather high sensitivities.</p>
+  <p style="text-indent: 20px">The highest deterministic and stochastic sensitivity values appear to be associated with transitions involving large and medium sized flowering adults. Inspecting the sensitivity matrix (type `lathmat2msens$ah_sensmats[[1]]` to view the full deterministic sensitivity matrix, or `lathmat2msens_s$ah_sensmats[[1]]` to view the full stochastic sensitivity matrix) also shows that transitions near these elements are associated with rather high sensitivities.</p>
   
   <p style="text-indent: 20px">Let's now assess the elasticity of $\lambda$ or $\lambda_S$ to matrix elements.</p>
-```{r Ch8.19}
+```{r Ch8.21}
 lathmat2melas <- elasticity3(lathmat2mean)
 lathmat2melas_s <- elasticity3(lathmat2age, stochastic = TRUE, seed = 42)
 
@@ -361,10 +370,10 @@ max(lathmat2melas_s$ah_elasmats[[1]][which(lathmat2mean$A[[1]] > 0)])
 which(as.matrix(lathmat2melas_s$ah_elasmats[[1]]) == max(lathmat2melas_s$ah_elasmats[[1]]))
 ```
   
-  <p style="text-indent: 20px">The deterministic analysis shows the highest elasticity associated with element 3201 (col 51, row 51, stasis as a size 6 non-reproductive 3yr old or older adult), while the stochastic analysis shows that population growth rate is most elastic to element 3905, which is in column 62 and row 62 (transition from three year old or older size 8 reproductive adult to the same stage).</p>
+  <p style="text-indent: 20px">The deterministic analysis show similar patterns as in the sensitivity analyses, although the actual transitions differ.</p>
   
   <p style="text-indent: 20px">Elasticity values can be treated as additive and sum to 1.0 within single matrices. This allows us to make interesting comparisons, such as to compare the elasticity of population growth rate to changes in transitions associated with specific stages. Let's conduct such an analysis, and plot the results.</p>
-```{r Ch8.20, fig.cap = "Figure 8.7. Elasticities by age-stage"}
+```{r Ch8.22, fig.cap = "Figure 8.7. Elasticities by age-stage"}
 elas_put_together <- cbind.data.frame(colSums(lathmat2melas$ah_elasmats[[1]]),
   Matrix::colSums(lathmat2melas_s$ah_elasmats[[1]]))
 names(elas_put_together) <- c("det", "sto")
@@ -386,7 +395,7 @@ legend("topleft", c("deterministic", "stochastic"), col = c("black", "orangered"
   <p style="text-indent: 20px">We see in the analysis above that in the deterministic case, the population growth rate is most elastic to changes in flowering and non-flowering mid-sized older adults. In the stochastic case, the population growth rate is most elastic to changes in the oldest and largest flowering adults. So, the differences are quite notable, and we would infer that environmental stochasticity makes a big impact here.</p>
   
   <p style="text-indent: 20px">Our estimated elasticities can also be summarized by transition type. Let's take a look at a plot, using the `summary.lefkoElas()` function to help us assess these transition types.</p>
-```{r Ch8.21, fig.cap = "Figure 8.8. Elasticities by transition type"}
+```{r Ch8.23, fig.cap = "Figure 8.8. Elasticities by transition type"}
 lathmat2m_sums <- summary(lathmat2melas)
 lathmat2m_s_sums <- summary(lathmat2melas_s)
 
@@ -404,19 +413,19 @@ legend("topright", c("deterministic", "stochastic"), col = c("black", "orangered
   <p style="text-indent: 20px">We see in the plot above that deterministic and stochastic analyses generally agree about the importance and influence of transition types to population growth rate. Specifically, the population growth rate is most strongly elastic in response to changes in growth transitions, and almost completely inelastic to changes in fecundity. Shrinkage is almost as influential as growth, and stasis is almost as important in stochastic analysis.</p>
   
   <p style="text-indent: 20px">In addition to sensitivity and elasticity analyses, we can use package `lefko3` to assess the actual impacts of demographic shifts or differences on the population growth rate. Three tools for this purpose are the life table response experiment (LTRE), and its stochastic versions the stochastic life table response experiment (sLTRE) and the small noise approximation LTRE (SNA-LTRE). All three are available via the `ltre3()` function. Below, we perform a standard deterministic LTRE to assess the impact of space on the population growth rate. This is done via a comparison of patch-level demography to the grand mean matrix, which is the default comparison if no reference matrices are provided. Remove the hashtag from the second line to see the full structure of the resulting object. Particularly, you will notice that the first element, `cont_mean`, is a list of six matrices. These matrices show the actual impact of the difference in elements between the respective patch-level matrix and the reference matrix (here, the grand population mean matrix) on the population growth rate $\lambda$. After this, we see similar structure to the input `lefkoMat` object, including the stageframe and order of matrices.</p>
-```{r Ch8.22}
+```{r Ch8.24}
 lathmat2m_ltre <- ltre3(lathmat2pmean)
 #lathmat2m_ltre
 ```
   
   <p style="text-indent: 20px">The sLTRE produces output that is a bit different. Here, we see two lists of matrices prior to the MPM metadata. The first, `cont_mean`, is a list of matrices showing the impact of differences in mean elements between the patch-level temporal mean matrices and the reference temporal mean matrix. The second, `cont_sd`, is a list of matrices showing the impact of differences in the temporal standard deviation of each element between the patch-level and reference matrix sets. In other words, while a standard LTRE shows the impact of changes in matrix elements on $\lambda$, the sLTRE shows the impacts of changes in the mean and the variability of matrix elements on $\text{log} \lambda$.</p>
-```{r Ch8.23}
+```{r Ch8.25}
 lathmat2m_sltre <- ltre3(lathmat2agep, stochastic = TRUE, seed = 42)
 #lathmat2m_sltre
 ```
   
   <p style="text-indent: 20px">Let's identify which age-stages exert the strongest impact on the population growth rate.</p>
-```{r Ch8.24, fig.cap = "Figure 8.9. LTRE contributions by age-stage"}
+```{r Ch8.26, fig.cap = "Figure 8.9. LTRE contributions by age-stage"}
 ltre_pos <- lathmat2m_ltre$cont_mean[[1]]
 ltre_neg <- lathmat2m_ltre$cont_mean[[1]]
 ltre_pos[(ltre_pos < 0)] <- 0
@@ -453,7 +462,7 @@ legend("topleft", c("deterministic", "stochastic mean", "stochastic SD"),
   <p style="text-indent: 20px">The output above shows that mid-sized non-flowering and flowering adults and seedlings exert strong influences on both $\lambda$ and $\text{log} \lambda$. This appears to be primarily through changes to the mean transition values, with only a small contribution due to changes in the variability of transition values in the stochastic case.</p>
   
   <p style="text-indent: 20px">Finally, we will assess what transition types exert the greatest impact on population growth rate.</p>
-```{r Ch8.25, fig.cap = "Figure 8.10. LTRE contributions by transition type"}
+```{r Ch8.27, fig.cap = "Figure 8.10. LTRE contributions by transition type"}
 lathmat2m_ltre_summary <- summary(lathmat2m_ltre)
 lathmat2m_sltre_summary <- summary(lathmat2m_sltre)
 

@@ -348,7 +348,7 @@ cypsupp2 <- supplemental(stage3 = c("SD", "P1", "P2", "P3", "SL", "SL", "Dorm",
   
   <p style="text-indent: 20px">The default settings for `modelsearch` estimate 1) survival probability, 3) primary size distribution, and 7) fecundity, which are the minimum three vital rates required for a full MPM. Observation probability (option `obs` in `vitalrates`) should only be included when a life history stage or size exists that cannot be observed. For example, in the case of a plant with vegetative dormancy, the observation probability can be thought of as the sprouting probability, which is a biologically meaningful vital rate [@shefferson_estimating_2001]. Reproductive status (option `repst` in `vitalrates`) should only be modeled if size classification needs to be stratified by the ability to reproduce, as when equivalently sized stages exist differing in the ability to reproduce. Secondary and tertiary size should only be modeled when two or three size variables are used in stage classification. Since *Cypripedium candidum* is capable of long bouts of vegetative dormancy, since we wish to stratify the population into reproductive and non-reproductive adults of the same size classes, and since we have no data derived from juvenile individuals, we will set `vitalrates = c("surv", "obs", "size", "repst", "fec")` and leave the juvenile-related options at their defaults.</p>
   
-  <p style="text-indent: 20px">Next, we need to set the proper statistical distribution for size and fecundity. Size was measured as the number of stems and so is a count variable. Likewise, fecundity is estimated as the number of fruits produced per plant, and so is also a count variable. We have already performed tests for overdispersion and zero-inflation, and we are also aware that size in observed stages cannot equal 0, requiring zero truncation in that parameter. So we will set size to the zero-truncated negative binomial distribution, and fecundity to the zero-inflated Poisson distribution.</p>
+  <p style="text-indent: 20px">Next, we need to set the proper statistical distribution for size and fecundity. Size was measured as the number of stems and so is a count variable. Likewise, fecundity is estimated as the number of fruits produced per plant, and so is also a count variable. We have already performed tests for overdispersion and zero-inflation, and we are also aware that size in observed stages cannot equal 0, requiring zero truncation in that parameter. So we will set size to the zero-truncated negative binomial distribution, and fecundity to the zero-inflated Poisson distribution. However, it is likely that the small sample size in the fecundity dataset will yield a situation in which random factors cannot be estimated properly in the zero component of the zero-inflation model of fecundity. We will therefore use the `zi.random` argument to prevent estimation of random factors just in that portion.</p>
   
   <p style="text-indent: 20px">Now we need to parameterize each vital rate, using the `suite` option. The default, `suite = "main"`, under the mixed model setting (`approach = "mixed"`) starts with the estimation of global models that include size and reproductive status in occasions *t* and *t*-1 as fixed factors, with individual identity and time in occasion *t* (year *t*) set as random categorical terms. Other terms can be specified, including individual covariates, spatial density, and age. Setting `suite = "full"` will yield global models that also include all two-way interactions. The default under the GLM setting (`approach = "glm"`) makes time in occasion *t* a fixed term and drops individual identity from consideration. The global model under `suite = "full"` then includes all fixed factors noted before, plus all two-way interactions between fixed factors (`"full"` is the only setting with interaction terms). If the population is not stratified by reproductive status, then `suite = "size"` will eliminate reproductive status terms and use all others in the global model. If size is not important, then `suite = "rep"` will eliminate size but keep reproductive status and all other terms. Finally, `suite = "cons"` will result in a global model in which neither reproductive status nor size are considered, although optional terms such as age or spatial density may still be incorporated. We will set `suite = "main"` to keep the time used by the function manageable, though in a real analysis we would probably set `suite = "full"`. </p>
   
@@ -358,7 +358,8 @@ cypsupp2 <- supplemental(stage3 = c("SD", "P1", "P2", "P3", "SL", "SL", "Dorm",
 cypmodels3 <- modelsearch(vertdata, historical = TRUE, approach = "mixed", 
   vitalrates = c("surv", "obs", "size", "repst", "fec"), sizedist = "negbin", 
   size.trunc = TRUE, fecdist = "poisson", fec.zero = TRUE, suite = "main", 
-  size = c("size3added", "size2added", "size1added"), quiet = "partial")
+  size = c("size3added", "size2added", "size1added"), zi.random = FALSE,
+  quiet = "partial")
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -375,6 +376,8 @@ cypmodels3 <- modelsearch(vertdata, historical = TRUE, approach = "mixed",
 #> Developing global model of reproduction probability...
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
+#> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
 #> 
 #> Developing global model of fecundity...
 #> 
@@ -386,13 +389,13 @@ cypmodels3 <- modelsearch(vertdata, historical = TRUE, approach = "mixed",
   
   <p style="text-indent: 20px">As `modelsearch` searches, it produces text describing its current processes and any issues encountered. It is quite likely that many warning messages will appear, and these may be of use in understanding the dataset and how well it conforms to analytical assumptions. We have silenced most of this with the `quiet = "partial"` option, although some red text still indicates mileposts reached by the function and a few warnings that have slipped through from the core estimation functions. The warnings are not to be terribly concerned about. However, we encourage users to allow the function to run unsilenced in case of severe modeling problems (`quiet = FALSE`). Please read the documentation for functions `lm()` (`stats` package), `glm()` (`stats` package), `glm.nb()` (`MASS` package), `lmer()` (`lme4` package), `glmer()` (`lme4` package), `glmmTMB()` (`glmmTMB` package), `zeroinfl()` (`pscl` package), `vglm()` (`VGAM` package), and `dredge()` (`MuMIn` package) for further information on the sources of any warnings.</p>
   
-  <p style="text-indent: 20px">In the output, we do not see historical terms in any best-fit model, suggesting that we can ignore history (NOTE: The size distribution utilized incorporates some randomization during the modeling process, which may result in the incorporation of a historical term in the best-fit model of size). We can also see that although the accuracy of some vital rate models is very high, it is only fair for others. Under the circumstances, we may prefer to estimate ahistorical models. In that case, we also need linear models in which the global models tested do not include state at occasion *t*-1, as below.</p>
+  <p style="text-indent: 20px">In the output, we do not see historical terms in any best-fit model, suggesting that we can ignore history. We can also see that although the accuracy of some vital rate models is very high, it is only fair for others. Under the circumstances, we may prefer to estimate ahistorical models. In that case, we also need linear models in which the global models tested do not include state at occasion *t*-1, as below.</p>
 
 ``` r
 cypmodels2 <- modelsearch(vertdata, historical = FALSE, approach = "mixed", 
   vitalrates = c("surv", "obs", "size", "repst", "fec"), sizedist = "negbin", 
   size.trunc = TRUE, fecdist = "poisson", fec.zero = TRUE, suite = "main", 
-  size = c("size3added", "size2added"), quiet = "partial")
+  size = c("size3added", "size2added"), zi.random = FALSE, quiet = "partial")
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -410,6 +413,8 @@ cypmodels2 <- modelsearch(vertdata, historical = FALSE, approach = "mixed",
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
 #> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
+#> 
 #> Developing global model of fecundity...
 #> 
 #> Global model of fecundity developed. Proceeding with model dredge...
@@ -419,6 +424,20 @@ cypmodels2 <- modelsearch(vertdata, historical = FALSE, approach = "mixed",
 ```
   
   <p style="text-indent: 20px">Fewer models were estimated per dredge, since fewer parameters were tested in the global models (size and reproductive status in occasion *t*-1 were not included). Since historical terms were not tested, there should be no historical terms in the result (and there are not). A thorough comparison shows that the best-fit models are similar between historical and ahistorical analysis.</p>
+  
+  <p style="text-indent: 20px">Before proceeding further, let's just make extra sure that our models are appropriate with the `check_fits()` function.</p>
+
+``` r
+check_fits(cypmodels2)
+#>     vitalrate candidates failed degenerate
+#> 1    survival          4      0      FALSE
+#> 2 observation          4      0      FALSE
+#> 3        size          4      0      FALSE
+#> 4   repstatus          4      0      FALSE
+#> 5   fecundity          4      0      FALSE
+```
+  
+  <p style="text-indent: 20px">The output suggests high quality models, without failed fits, and with no suggestion of degeneracy in the random components.</p>
   
 #### Step 4. MPM estimation 
   
@@ -466,7 +485,7 @@ image3(tmeans2r, used = 1)
 #> [[1]]
 ```
 
-![Figure 5.3. Image of ahistorical element-wise matrix mean](Ch5.14-1.png)
+![Figure 5.3. Image of ahistorical element-wise matrix mean](Ch5.15-1.png)
   
   <p style="text-indent: 20px">This is a fairly large matrix, and rather dense though with obviously large clusters of zero elements particularly at the edges. Now let's see the historical matrix.</p>
 
@@ -475,7 +494,7 @@ image3(tmeans3r, used = 1)
 #> [[1]]
 ```
 
-![Figure 5.4. Image of historical element-wise matrix mean](Ch5.15-1.png)
+![Figure 5.4. Image of historical element-wise matrix mean](Ch5.16-1.png)
   
   <p style="text-indent: 20px">Historical matrices are often huge and always sparse, just as our historical matrix is in the plot above. Although there are roughly 8.5 million elements, very few are non-zero and those are identified as the streaks in the matrix image above.</p>
   
@@ -507,10 +526,10 @@ cypann3s <- slambda3(cypmatrix3)
 
 cypann2s
 #>   pop patch           a        var        sd          se
-#> 1   1     1 -0.04033177 0.01774876 0.1332245 0.001332245
+#> 1   1     1 -0.04033177 0.01774877 0.1332245 0.001332245
 cypann3s
 #>   pop patch           a        var        sd          se
-#> 1   1     1 -0.04042404 0.01907147 0.1380995 0.001380995
+#> 1   1     1 -0.04042404 0.01907148 0.1380995 0.001380995
 ```
   
   <p style="text-indent: 20px">The ahistorical and historical $\lambda$ values are the same, as are the ahistorical and historical estimates of $a = \text{log} \lambda _{S}$. Let's estimate standard errors for these terms. Doing so will require bootstrapping our original dataset, creating new vital rate models for each bootstrap, creating bootstrapped MPMs to match the bootstrapped datasets and vital rate model sets, and then running functions `lambda3()` and `slambda3()` on these replicates. To limit the amount of time that this will take, we will only create 3 bootstrapped replicates, though normally we might create 100, 500, or 1000.</p>
@@ -522,7 +541,7 @@ set.seed(42)
 cypmodels2_boot <- modelsearch(cypboot, historical = FALSE, approach = "mixed", 
   vitalrates = c("surv", "obs", "size", "repst", "fec"), sizedist = "negbin", 
   size.trunc = TRUE, fecdist = "poisson", fec.zero = TRUE, suite = "main", 
-  size = c("size3added", "size2added"), quiet = "partial")
+  size = c("size3added", "size2added"), zi.random = FALSE, quiet = "partial")
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -540,31 +559,7 @@ cypmodels2_boot <- modelsearch(cypboot, historical = FALSE, approach = "mixed",
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
 #> 
-#> Developing global model of fecundity...
-#> 
-#> Global model of fecundity developed. Proceeding with model dredge...
-#> 
-#> Finished selecting best-fit models.
-#> 
-#> Developing global model of survival probability...
-#> 
-#> Global model estimation failed. Dropping individual identity term.
-#> 
-#> Redeveloping global model of survival probability...
-#> 
-#> Global model of survival probability developed. Proceeding with model dredge...
-#> 
-#> Developing global model of observation probability...
-#> 
-#> Global model of observation probability developed. Proceeding with model dredge...
-#> 
-#> Developing global model of primary size...
-#> 
-#> Global model of primary size developed. Proceeding with model dredge...
-#> 
-#> Developing global model of reproduction probability...
-#> 
-#> Global model of reproduction probability developed. Proceeding with model dredge...
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
 #> 
 #> Developing global model of fecundity...
 #> 
@@ -587,6 +582,38 @@ cypmodels2_boot <- modelsearch(cypboot, historical = FALSE, approach = "mixed",
 #> Developing global model of reproduction probability...
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
+#> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
+#> 
+#> Developing global model of fecundity...
+#> 
+#> Global model of fecundity developed. Proceeding with model dredge...
+#> 
+#> Finished selecting best-fit models.
+#> 
+#> Developing global model of survival probability...
+#> 
+#> Global model of survival probability developed. Proceeding with model dredge...
+#> 
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> 
+#> Developing global model of survival probability...
+#> 
+#> Global model of survival probability developed. Proceeding with model dredge...
+#> 
+#> Developing global model of observation probability...
+#> 
+#> Global model of observation probability developed. Proceeding with model dredge...
+#> 
+#> Developing global model of primary size...
+#> 
+#> Global model of primary size developed. Proceeding with model dredge...
+#> 
+#> Developing global model of reproduction probability...
+#> 
+#> Global model of reproduction probability developed. Proceeding with model dredge...
+#> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
 #> 
 #> Developing global model of fecundity...
 #> 
@@ -597,13 +624,10 @@ set.seed(42)
 cypmodels3_boot <- modelsearch(cypboot, historical = TRUE, approach = "mixed", 
   vitalrates = c("surv", "obs", "size", "repst", "fec"), sizedist = "negbin", 
   size.trunc = TRUE, fecdist = "poisson", fec.zero = TRUE, suite = "main", 
-  size = c("size3added", "size2added", "size1added"), quiet = "partial")
+  size = c("size3added", "size2added", "size1added"), zi.random = FALSE,
+  quiet = "partial")
 #> 
 #> Developing global model of survival probability...
-#> 
-#> Global model estimation failed. Dropping individual identity term.
-#> 
-#> Redeveloping global model of survival probability...
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
@@ -618,6 +642,8 @@ cypmodels3_boot <- modelsearch(cypboot, historical = TRUE, approach = "mixed",
 #> Developing global model of reproduction probability...
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
+#> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
 #> 
 #> Developing global model of fecundity...
 #> 
@@ -641,6 +667,8 @@ cypmodels3_boot <- modelsearch(cypboot, historical = TRUE, approach = "mixed",
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
 #> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
+#> 
 #> Developing global model of fecundity...
 #> 
 #> Global model of fecundity developed. Proceeding with model dredge...
@@ -649,9 +677,11 @@ cypmodels3_boot <- modelsearch(cypboot, historical = TRUE, approach = "mixed",
 #> 
 #> Developing global model of survival probability...
 #> 
-#> Global model estimation failed. Dropping individual identity term.
+#> Global model of survival probability developed. Proceeding with model dredge...
 #> 
-#> Redeveloping global model of survival probability...
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> 
+#> Developing global model of survival probability...
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
@@ -666,6 +696,8 @@ cypmodels3_boot <- modelsearch(cypboot, historical = TRUE, approach = "mixed",
 #> Developing global model of reproduction probability...
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
+#> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
 #> 
 #> Developing global model of fecundity...
 #> 
@@ -691,18 +723,18 @@ cypann3s_boot <- slambda3(cypmatrix3_boot)
 
 # Standard errors for ahistorical and historical lambda
 sd(cyplambda2$lambdas)
-#> [1] 0.02830936
+#> [1] 0.01893362
 sd(cyplambda3$lambdas)
-#> [1] 0.03544181
+#> [1] 0.01825928
 
 # Standard errors for ahistorical and historical stochastic lambda
 sd(cypann2s_boot$a)
-#> [1] 0.02900577
+#> [1] 0.02026648
 sd(cypann3s_boot$a)
-#> [1] 0.03667197
+#> [1] 0.01954343
 ```
   
-  <p style="text-indent: 20px">Next let's take a look at a plot of annual deterministic growth rates (stochastic growth rate is calculated as a single value across time, and so is not included). We find that annual $\lambda$ estimates differ only slightly between ahistorical and historical analyses.</p>
+  <p style="text-indent: 20px">Next let's take a look at a plot of annual deterministic growth rates (stochastic growth rate is calculated as a single value across time, and so is not included). We find that annual $\lambda$ estimates do not differ between ahistorical and historical analyses.</p>
 
 ``` r
 cypann3 <- lambda3(cypmatrix3)
@@ -715,7 +747,7 @@ legend("bottomright", c("ahistorical", "historical"), lty = c(1, 2),
   col = c("black", "red"), lwd = 2, bty = "n")
 ```
 
-![Figure 5.5. Ahistorical vs. historical annual population growth rate](Ch5.19-1.png)
+![Figure 5.5. Ahistorical vs. historical annual population growth rate](Ch5.20-1.png)
   
   <p style="text-indent: 20px">Now let's look at the stable stage distributions. We will look at deterministic and stochastic versions of the ahistorical and historical MPMs.</p>
 
@@ -736,7 +768,7 @@ legend("topright", c("det ahist", "det hist", "sto ahist", "sto hist"),
   col = c("black", "orangered", "grey", "darkred"), pch = 15, bty = "n")
 ```
 
-![Figure 5.6. Ahistorical vs. historically-corrected stable and long-run mean stage distribution](Ch5.20-1.png)
+![Figure 5.6. Ahistorical vs. historically-corrected stable and long-run mean stage distribution](Ch5.21-1.png)
   
 \noindent
 Overall, these are very similar patterns. Whether ahistorical or historical, deterministic or stochastic, our analyses suggest that small non-reproductive adults take up the greatest share of the stable stage structure, with small reproductive adults coming next, and then dormant seed and 1st-year protocorms.
@@ -762,7 +794,7 @@ legend("topleft", c("det ahist", "det hist", "sto ahist", "sto hist"),
   col = c("black", "orangered", "grey", "darkred"), pch = 15, bty = "n")
 ```
 
-![Figure 5.7. Ahistorical vs. historically-corrected deterministic and stochastic reproductive values](Ch5.21-1.png)
+![Figure 5.7. Ahistorical vs. historically-corrected deterministic and stochastic reproductive values](Ch5.22-1.png)
   
 \noindent
 We see roughly equivalent patterns here. All analyses show the smallest reproductive value in the juvenile stages, while adults have the greatest value, particularly medium- and large-sized adults of both flowering and non-flowering kinds. The key difference appears to be that historical analyses predict decreasing reproductive value for adults above a certain size.
@@ -808,17 +840,17 @@ max(as.matrix(tm3sens$h_sensmats[[1]])[which(as.matrix(tmeans3r$A[[1]]) > 0)])
 # This value is associated with element:
 which(as.matrix(tm3sens$h_sensmats[[1]]) == 
   max(as.matrix(tm3sens$h_sensmats[[1]])[which(as.matrix(tmeans3r$A[[1]]) > 0)]))
-#>  [1] 962658 962712 963036 963090 963198 963252 963792 963954 964008 964170 964494 964980
+#> [1] 962658 962766 962874 963414 963792 963846 964710 964872
 # The highest stochastic sensitivity value:
 max(as.matrix(tm3sens_s$h_sensmats[[1]])[which(as.matrix(tmeans3r$A[[1]]) > 0)])
 #> [1] 0.04159657
 # This value is associated with element:
 which(as.matrix(tm3sens_s$h_sensmats[[1]]) == 
   max(as.matrix(tm3sens_s$h_sensmats[[1]])[which(as.matrix(tmeans3r$A[[1]]) > 0)]))
-#>  [1] 962604 962658 962712 962766 962820 962874 962928 962982 963036 963090 963144 963198 963252
-#> [14] 963306 963360 963414 963468 963522 963576 963630 963684 963738 963792 963846 963900 963954
-#> [27] 964008 964062 964116 964170 964224 964278 964332 964386 964440 964494 964548 964602 964656
-#> [40] 964710 964764 964818 964872 964926 964980 965034 965088 965142 965196
+#>  [1] 962604 962658 962712 962766 962820 962874 962928 962982 963036 963090 963144 963198 963252 963306
+#> [15] 963360 963414 963468 963522 963576 963630 963684 963738 963792 963846 963900 963954 964008 964062
+#> [29] 964116 964170 964224 964278 964332 964386 964440 964494 964548 964602 964656 964710 964764 964818
+#> [43] 964872 964926 964980 965034 965088 965142 965196
 
 # The highest deterministic sensitivity value (historically-corrected):
 max(as.matrix(tm3sens$ah_sensmats[[1]])[which(as.matrix(tmeans2r$A[[1]]) > 0)])
@@ -890,7 +922,7 @@ legend("topright", c("det ahist", "det hist", "sto ahist", "sto hist"),
   col = c("black", "orangered", "grey", "darkred"), pch = 15, bty = "n")
 ```
 
-![Figure 5.8. Ahistorical vs. historically-corrected deterministic and stochastic elasticity to stage](Ch5.25-1.png)
+![Figure 5.8. Ahistorical vs. historically-corrected deterministic and stochastic elasticity to stage](Ch5.26-1.png)
   
 \noindent
 Elasticity analyses in these plots look very similar. Population growth rates are most elastic in response to changes in stage 7, which is the 1-sprouted non-flowering adult stage. Small adult stages have higher elasticity than larger adults and juveniles. Most of the differences between analyses here appear to lie in elasticity of small non-flowering vs. flowering adults in the ahistorical vs. historical comparison.
@@ -914,7 +946,7 @@ legend("topright", c("det ahist", "det hist", "sto ahist", "sto hist"),
   col = c("black", "orangered", "grey", "darkred"), pch = 15, bty = "n")
 ```
 
-![Figure 5.9. Ahistorical vs. historically-corrected elasticity of lambda to transitions](Ch5.26-1.png)
+![Figure 5.9. Ahistorical vs. historically-corrected elasticity of lambda to transitions](Ch5.27-1.png)
   
   <p style="text-indent: 20px">Some users of `lefko3` may wish to conduct custom projections, perhaps involving density dependence or projected individual covariate inputs. Beginning with version 5.0, `lefko3` includes function `f_projection3()`, which allows users to conduct projection simulations of function-based MPMs. This function takes the vital rate models that constitute the `lefkoMod` object input into matrix generating functions `flefko3()`, `flefko2()`, `aflefko2()`, and `fleslie()`, and builds matrices projecting the population forward according to whatever inputs the user has in mind. Function `f_projection3()` is different from function `projection3()` in that the latter requires a `lefkoMat` object as input, and uses the matrices in whatever projection the user has in mind. The former actually creates these matrices from scratch at each time step and so does not take matrices as inputs.</p>
   
@@ -965,7 +997,7 @@ plot(basetrial, ylim = c(0, 150))
 plot(alttrial, ylim = c(0, 150))
 ```
 
-![Figure 5.10. Projected *Cypripedium* population dynamics against boosted fecundity](Ch5.29-1.png)
+![Figure 5.10. Projected *Cypripedium* population dynamics against boosted fecundity](Ch5.30-1.png)
   
   <p style="text-indent: 20px">Each plot shows 10 lines, one for each replicate. Both projections show decline, but the population appears to reach a higher peak size early under the boosted fecundity scenario. So, while boosting fecundity does not prevent extinction, it does seem to boost the population and probably lowers the overall chances of extinction within a short time window.</p>
   

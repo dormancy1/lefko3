@@ -100,21 +100,35 @@ summary_hfv(lathvert)
 
 ``` r
 summary(lathvert[which(lathvert$stage2 == "Flo"),c(25:30)])
-#>      sizea2         size2added        repstra2  repstr2added     feca2          fec2added     
-#>  Min.   :  98.4   Min.   :  98.4   Min.   :1   Min.   :1     Min.   : 0.000   Min.   : 0.000  
-#>  1st Qu.: 732.5   1st Qu.: 732.5   1st Qu.:1   1st Qu.:1     1st Qu.: 0.000   1st Qu.: 0.000  
-#>  Median :1141.8   Median :1141.8   Median :1   Median :1     Median : 0.000   Median : 0.000  
-#>  Mean   :1388.5   Mean   :1388.5   Mean   :1   Mean   :1     Mean   : 4.793   Mean   : 4.793  
-#>  3rd Qu.:1758.0   3rd Qu.:1758.0   3rd Qu.:1   3rd Qu.:1     3rd Qu.: 6.000   3rd Qu.: 6.000  
-#>  Max.   :7032.0   Max.   :7032.0   Max.   :1   Max.   :1     Max.   :66.000   Max.   :66.000
+#>      sizea2         size2added        repstra2  repstr2added     feca2       
+#>  Min.   :  98.4   Min.   :  98.4   Min.   :1   Min.   :1     Min.   : 0.000  
+#>  1st Qu.: 732.5   1st Qu.: 732.5   1st Qu.:1   1st Qu.:1     1st Qu.: 0.000  
+#>  Median :1141.8   Median :1141.8   Median :1   Median :1     Median : 0.000  
+#>  Mean   :1388.5   Mean   :1388.5   Mean   :1   Mean   :1     Mean   : 4.793  
+#>  3rd Qu.:1758.0   3rd Qu.:1758.0   3rd Qu.:1   3rd Qu.:1     3rd Qu.: 6.000  
+#>  Max.   :7032.0   Max.   :7032.0   Max.   :1   Max.   :1     Max.   :66.000  
+#>    fec2added     
+#>  Min.   : 0.000  
+#>  1st Qu.: 0.000  
+#>  Median : 0.000  
+#>  Mean   : 4.793  
+#>  3rd Qu.: 6.000  
+#>  Max.   :66.000
 summary(lathvert[which(lathvert$stage2 == "Flo"),c(31:36)])
-#>     censor2    juvgiven2   obsstatus2   repstatus2   fecstatus2       matstatus2
-#>  Min.   :0   Min.   :0   Min.   :1    Min.   :1    Min.   :0.0000   Min.   :1   
-#>  1st Qu.:0   1st Qu.:0   1st Qu.:1    1st Qu.:1    1st Qu.:0.0000   1st Qu.:1   
-#>  Median :0   Median :0   Median :1    Median :1    Median :0.0000   Median :1   
-#>  Mean   :0   Mean   :0   Mean   :1    Mean   :1    Mean   :0.4424   Mean   :1   
-#>  3rd Qu.:0   3rd Qu.:0   3rd Qu.:1    3rd Qu.:1    3rd Qu.:1.0000   3rd Qu.:1   
-#>  Max.   :0   Max.   :0   Max.   :1    Max.   :1    Max.   :1.0000   Max.   :1
+#>     censor2    juvgiven2   obsstatus2   repstatus2   fecstatus2    
+#>  Min.   :0   Min.   :0   Min.   :1    Min.   :1    Min.   :0.0000  
+#>  1st Qu.:0   1st Qu.:0   1st Qu.:1    1st Qu.:1    1st Qu.:0.0000  
+#>  Median :0   Median :0   Median :1    Median :1    Median :0.0000  
+#>  Mean   :0   Mean   :0   Mean   :1    Mean   :1    Mean   :0.4424  
+#>  3rd Qu.:0   3rd Qu.:0   3rd Qu.:1    3rd Qu.:1    3rd Qu.:1.0000  
+#>  Max.   :0   Max.   :0   Max.   :1    Max.   :1    Max.   :1.0000  
+#>    matstatus2
+#>  Min.   :1   
+#>  1st Qu.:1   
+#>  Median :1   
+#>  Mean   :1   
+#>  3rd Qu.:1   
+#>  Max.   :1
 ```
   
 #### Step 2b. Provide supplemental information for matrix estimation  
@@ -171,6 +185,12 @@ histtest <- modelsearch(lathvert, historical = TRUE, suite = "main",
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> 
+#> Developing global model of survival probability...
+#> 
+#> Global model of survival probability developed. Proceeding with model dredge...
+#> 
 #> Developing global model of observation probability...
 #> 
 #> Global model of observation probability developed. Proceeding with model dredge...
@@ -183,24 +203,28 @@ histtest <- modelsearch(lathvert, historical = TRUE, suite = "main",
 #> 
 #> Global model of reproduction probability developed. Proceeding with model dredge...
 #> 
+#> Dropping fixed term(s) that do not vary in the fecundity data subset: repstatus2
+#> 
 #> Developing global model of fecundity...
 #> 
 #> Global model of fecundity developed. Proceeding with model dredge...
+#> 
+#> Dropping individual identity term from the juvenile survival model: 281 of 281 individuals have only one transition.
 #> 
 #> Developing global model of juvenile survival probability...
 #> 
 #> Global model of juvenile survival probability developed. Proceeding with model dredge...
 #> Warning: Juvenile maturity status in time t+1 appears to be constant (1). Setting to constant.
 #> 
+#> Dropping individual identity term from the juvenile observation model: 210 of 210 individuals have only one transition.
+#> 
 #> Developing global model of juvenile observation probability...
 #> 
 #> Global model of juvenile observation probability developed. Proceeding with model dredge...
 #> 
+#> Dropping individual identity term from the juvenile size model: 193 of 193 individuals have only one transition.
+#> 
 #> Developing global model of juvenile primary size...
-#> 
-#> Global model estimation failed. Dropping individual identity term.
-#> 
-#> Redeveloping global model of juvenile primary size...
 #> 
 #> Global model of juvenile primary size developed. Proceeding with model dredge...
 #> Warning: Juvenile reproductive status in time t+1 appears to be constant, and so will be set to constant.
@@ -209,7 +233,7 @@ histtest <- modelsearch(lathvert, historical = TRUE, suite = "main",
 #summary(histtest)
 ```
   
-  <p style="text-indent: 20px">The summary generated is quite long, and likely resulted in a series of warnings from the model-building functions utilized. For our purposes, we need only look at elements corresponding to the best-fit models for our tested vital rates, which are the elements marked `survival_model`, `observation_model`, `size_model`, `repstatus_model`, `fecundity_model`, `juv_survival_model`, `juv_observation_model`, `juv_size_model`, `juv_reproduction_model`, and `juv_maturity_model`. The line beginning `Formula:` in each of these sections shows the best-fit model, in standard R formula notation (i.e. $y = ax + b$ is given as `y ~ x`). The independent terms tested include variables coding for size in occasions *t* and *t*-1, given as `sizea2` and `sizea1`, and reproductive status in occasions *t* and *t*-1, given as `repstatus2` and `repstatus1`, respectively. Several vital rates incorporate `sizea1` or `repstatus1` in the best-fit models (notably adult survival, primary size, reproduction probability, and fecundity), and so individual history does have a significant impact on the demography of this population. The quality control information in element `qc` is also of interest, showing that some of our models are quite strong, with accuracy of roughly 1.000 for adult survival and 0.903 for observation, while others are less accurate, most notably primary size and fecundity.</p>
+  <p style="text-indent: 20px">The summary generated is quite long, and likely resulted in a series of warnings from the model-building functions utilized. For our purposes, we need only look at elements corresponding to the best-fit models for our tested vital rates, which are the elements marked `survival_model`, `observation_model`, `size_model`, `repstatus_model`, `fecundity_model`, `juv_survival_model`, `juv_observation_model`, `juv_size_model`, `juv_reproduction_model`, and `juv_maturity_model`. The line beginning `Formula:` in each of these sections shows the best-fit model, in standard R formula notation (i.e. $y = ax + b$ is given as `y ~ x`). The independent terms tested include variables coding for size in occasions *t* and *t*-1, given as `sizea2` and `sizea1`, and reproductive status in occasions *t* and *t*-1, given as `repstatus2` and `repstatus1`, respectively. Several vital rates incorporate `sizea1` or `repstatus1` in the best-fit models (notably adult survival, primary size, reproduction probability, and fecundity), and so individual history does have a significant impact on the demography of this population. The quality control information in element `qc` is also of interest, showing that some of our models are quite strong, with accuracy of roughly 0.944 for adult survival and 0.903 for observation, while others are less accurate, most notably primary size and fecundity.</p>
   
 #### Step 4. MPM estimation 
   

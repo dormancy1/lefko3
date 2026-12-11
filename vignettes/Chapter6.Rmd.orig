@@ -148,10 +148,23 @@ lathmodels3ipm <- modelsearch(lathvertipm, historical = TRUE, approach = "mixed"
 #summary(lathmodels3ipm)
 ```
   
-  <p style="text-indent: 20px">We see here, as before, that status in occasion *t*-1 exerts an influence on some vital rates, particularly survival to occasion *t*+1, size in occasion *t*+1, and the conditional portion of fecundity. So, the historical IPM is the correct choice here. Accuracy is also quite high for adult survival and juvenile and adult observation, but quite poor for primary size and fecundity.</p>
+  <p style="text-indent: 20px">We see here, as before, that status in occasion *t*-1 exerts an influence on some vital rates, particularly survival to occasion *t*+1, size in occasion *t*+1, and the conditional portion of fecundity. So, the historical IPM is the correct choice here. Accuracy is also quite high for adult survival and juvenile and adult observation, but quite poor for primary size and fecundity. However, we also see evidence of problems with the models. Let's see if any need to be refit.</p>
+```{r Ch6.9}
+check_fits(lathmodels3ipm)
+```
+  <p style="text-indent: 20px">The result shows that fecundity modeling involved many failed models. Further, the size model appears degenerate, most likely because of the year term, which has an extremely high standard deviation. Let's refit those 2 models.</p>
+```{r Ch6.10}
+lathmodels3ipm2 <- refit_vrm(lathmodels3ipm, "fecundity", zi_random = FALSE)
+lathmodels3ipm2 <- refit_vrm(lathmodels3ipm2, "size", drop = "(1 | year2)")
+
+#summary(lathmodels3ipm2)
+check_fits(lathmodels3ipm2)
+```
+  
+  <p style="text-indent: 20px">That appeared to clear up most of the issues. Let's proceed with this new set.</p>
   
   <p style="text-indent: 20px">We will also create an ahistorical IPM for comparison. For that purpose, we will create the ahistorical linear model set.</p>
-```{r Ch6.9}
+```{r Ch6.11}
 lathmodels2ipm <- modelsearch(lathvertipm, historical = FALSE, 
   approach = "mixed", suite = "main", 
   vitalrates = c("surv", "obs", "size", "fec"), juvestimate = "Sdl", 
@@ -164,15 +177,15 @@ lathmodels2ipm <- modelsearch(lathvertipm, historical = FALSE,
 #### Step 4. IPM estimation 
   
   <p style="text-indent: 20px">We will now create the historical suite of matrices covering the years of study. These matrices will be extremely large, but they are sparse and we will build them in sparse format, so they should not take too much memory.</p>
-```{r Ch6.10}
-lathmat3ipm <- flefko3(stageframe = lathframeipm, modelsuite = lathmodels3ipm,
+```{r Ch6.12}
+lathmat3ipm <- flefko3(stageframe = lathframeipm, modelsuite = lathmodels3ipm2,
   supplement = lathsupp3, data = lathvertipm, reduce = FALSE,
   sparse_output = TRUE)
 #summary(lathmat3ipm, check_cycle = FALSE)
 ```
   
-  <p style="text-indent: 20px">These are giant matrices. With 10,609 rows and columns, there are a total of 112,550,881 elements per matrix. But they are also amazingly sparse - with approximately 960,209 elements estimated per matrix, only 0.9% of elements per matrix are non-zero. The survival probability sums all look good, so we appear to have no problems with overly large given and proxy survival transitions provided through our supplemental tables. Let's now build the ahistorical IPMs.</p>
-```{r Ch6.11}
+  <p style="text-indent: 20px">These are giant matrices. With 10,609 rows and columns, there are a total of 112,550,881 elements per matrix. But they are also amazingly sparse - with approximately 972,273 elements estimated per matrix, only 0.9% of elements per matrix are non-zero. The survival probability sums all look good, so we appear to have no problems with overly large given and proxy survival transitions provided through our supplemental tables. Let's now build the ahistorical IPMs.</p>
+```{r Ch6.13}
 lathmat2ipm <- flefko2(stageframe = lathframeipm, modelsuite = lathmodels2ipm,
   supplement = lathsupp2, data = lathvertipm, reduce = FALSE)
 #summary(lathmat2ipm, check_cycle = FALSE)
@@ -181,19 +194,19 @@ lathmat2ipm <- flefko2(stageframe = lathframeipm, modelsuite = lathmodels2ipm,
   <p style="text-indent: 20px">The ahistorical IPMs are certainly smaller than the historical IPMs, but are nonetheless quite large. Although huge, these matrices are not sparse - an average of 9,180.3 elements out of 10,609 per matrix are estimated (86.5%; note that the summary() function only counts elements as estimated if they equal a value other than 0, leading the exact number of estimated elements to vary among matrices when elements are estimated at near 0).</p>
   
   <p style="text-indent: 20px">Let's do a further comparison - let's view a matrix plot of each kind of MPM, ahistorical and then historical. First, the ahistorical plot.</p>
-```{r Ch6.12, fig.cap = "Figure 6.2. Image of ahistorical projection matrix"}
+```{r Ch6.14, fig.cap = "Figure 6.2. Image of ahistorical projection matrix"}
 image3(lathmat2ipm, used = 1)
 ```
   
   <p style="text-indent: 20px">Now the historical plot.</p>
-```{r Ch6.13, fig.cap = "Figure 6.3. Image of historical projection matrix"}
+```{r Ch6.15, fig.cap = "Figure 6.3. Image of historical projection matrix"}
 image3(lathmat3ipm, used = 1)
 ```
   
   <p style="text-indent: 20px">The plots above show that the ahistorical matrix is large but dense, mostly full of non-zero entries (the colored elements correspond to non-zero elements). In contrast, the historical matrix is huge and sparse, mostly full of zeroes with a general pattern to the distribution of non-zero elements.</p>
   
   <p style="text-indent: 20px">Now let's estimate the mean IPM matrices. We will estimate one mean matrix each, because we did not separate patches in the data reorganization and vital rate modeling. As a check, let's also look over the summaries.</p>
-```{r Ch6.14}
+```{r Ch6.16}
 lath2ipmmean <- lmean(lathmat2ipm)
 lath3ipmmean <- lmean(lathmat3ipm)
 #summary(lath2ipmmean)
@@ -201,15 +214,15 @@ lath3ipmmean <- lmean(lathmat3ipm)
 ```
   
   <p style="text-indent: 20px">All looks fine! Let's also take a look at a portion of one of the conditional historical matrices, particularly the matrix conditional on vegetative dormancy in occasion *t*-1. This matrix can be compared to the ahistorical mean to assess the impacts of history on the matrix elements themselves. Please remember to remove the hashtag.</p>
-```{r Ch6.15}
+```{r Ch6.17}
 l3mcond <- cond_hmpm(lath3ipmmean)
 #l3mcond$Mcond[[1]]$Dorm
 ```
   
 #### Step 5. MPM analysis 
   
-  <p style="text-indent: 20px">Now let's estimate and plot the deterministic population growth rate, $\lambda$, for each year. We find that the ahistorical and historical estimates of $\lambda$ are roughly in line with each other. Please note we may also estimate standard errors for lambda, and methods to do so are illustrated in other vignettes (see particularly the vignette on *Cypripedium candidum* function-based MPMs). We will not do so here because the historical IPM will be too large in bootstrapped form.</p>
-```{r Ch6.16, fig.cap = "Figure 6.4. Ahistorical vs. historical lambda"}
+  <p style="text-indent: 20px">Now let's estimate and plot the deterministic population growth rate, $\lambda$, for each year. We find that the historical estimates of $\lambda$ lose some of the variability in the ahistorical estimates, but are nonetheless in line with each other. Please note we may also estimate standard errors for lambda, and methods to do so are illustrated in other vignettes (see particularly the vignette on *Cypripedium candidum* function-based MPMs). We will not do so here because the historical IPM will be too large in bootstrapped form.</p>
+```{r Ch6.18, fig.cap = "Figure 6.4. Ahistorical vs. historical lambda"}
 ipm2lambda <- lambda3(lathmat2ipm)
 ipm3lambda <- lambda3(lathmat3ipm)
 
@@ -221,7 +234,7 @@ legend("bottomleft", c("ahistorical", "historical"), lty = c(1, 2),
 ```
   
   <p style="text-indent: 20px">Let's now look at $\lambda$ for the mean matrices and compare with the stochastic growth rate, $a = \text{log} \lambda _{S}$. We will set the number of simulations low in the historical case in order to keep the amount of memory used and computation time low, because the size of the historical matrices will use up plenty of both (the default is 10,000). We will also set the seed for the random number generator to make our results reproducible.</p>
-```{r Ch6.17}
+```{r Ch6.19}
 lambda3(lath2ipmmean)
 lambda3(lath3ipmmean)
 
@@ -232,7 +245,7 @@ slambda3(lathmat3ipm, times = 1000)
 ```
   
   <p style="text-indent: 20px">The historical growth rate is larger than the ahistorical in both deterministic and stochastic analyses, although all four numbers suggest a declining population. Now let's compare the stable stage distribution from both the ahistorical and historical mean MPMs.</p>
-```{r Ch6.18, fig.cap = "Figure 6.5. Ahistorical vs. historically-corrected stable stage distribution"}
+```{r Ch6.20, fig.cap = "Figure 6.5. Ahistorical vs. historically-corrected stable stage distribution"}
 ipm2ss <- stablestage3(lath2ipmmean)
 ipm3ss <- stablestage3(lath3ipmmean)
 ipm2ss_s <- stablestage3(lathmat2ipm, stochastic = TRUE, seed = 42)
@@ -255,7 +268,7 @@ par(lty = lty.o) # This statement returns plot parameters to the default
   <p style="text-indent: 20px">Both ahistorical and historical approaches show the stable stage distribution dominated by the dormant seed stage. The next highest is the seedling stage, followed by the adult dormant stage. Stochastic analysis shows similar patterns.</p>
   
   <p style="text-indent: 20px">We will now move on to elasticity analysis. We will reduce the number of occasion steps simulated in the stochastic historical analysis to reduce the amount of computer processing time (this might take several hours even with the number of steps reduced).</p>
-```{r Ch6.19, fig.cap = "Figure 6.6. Ahistorical vs. historically-corrected elasticity of lambda to stage"}
+```{r Ch6.21, fig.cap = "Figure 6.6. Ahistorical vs. historically-corrected elasticity of lambda to stage"}
 lath2ipmelas <- elasticity3(lath2ipmmean)
 lath3ipmelas <- elasticity3(lath3ipmmean)
 
