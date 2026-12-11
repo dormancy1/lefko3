@@ -9436,56 +9436,58 @@ namespace LefkoUtils {
           }
           
           double preoutx {0.0};
+          double preoutx_zi {0.0};
           
           if (fecdist < 4) {
+            // Conditional (count) part of the fecundity model
+            double mainsum = rimeotam(feccoefs, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+              0.0, 0.0, static_cast<double>(actualages(i)), inda1, inda2,
+              indb1, indb2, indc1, indc2, anna1, anna2, annb1, annb2, annc1,
+              annc2, dens, false);
+            
+            preoutx = (mainsum + chosen_randcova2 + chosen_randcova1 +
+              chosen_randcovb2 + chosen_randcovb1 + chosen_randcovc2 +
+              chosen_randcovc1 + chosen_fixcova2 + chosen_fixcova1 +
+              chosen_fixcovb2 + chosen_fixcovb1 + chosen_fixcovc2 +
+              chosen_fixcovc1 + fecgroups2(0) + fecgroups1(0) + 
+              vital_patch(patchnumber, 1) + vital_year(yearnumber, 1) +
+              fec_dev);
+            
             if (feczero) {
               
-              double mainsum = rimeotam(feccoefs, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                0.0, 0.0, static_cast<double>(actualages(i)), inda1, inda2,
-                indb1, indb2, indc1, indc2, anna1, anna2, annb1, annb2, annc1,
-                annc2, dens, true);
+              // Zero-inflation part: the logit of the probability of a
+              // structural zero
+              double mainsum_zi = rimeotam(feccoefs, 0.0, 0.0, 0.0, 0.0, 0.0,
+                0.0, 0.0, 0.0, static_cast<double>(actualages(i)), inda1,
+                inda2, indb1, indb2, indc1, indc2, anna1, anna2, annb1, annb2,
+                annc1, annc2, dens, true);
               
-              preoutx = (mainsum + chosen_randcova2zi + chosen_randcova1zi +
+              preoutx_zi = (mainsum_zi + chosen_randcova2zi + chosen_randcova1zi +
                 chosen_randcovb2zi + chosen_randcovb1zi + chosen_randcovc2zi +
                 chosen_randcovc1zi + chosen_fixcova2zi + chosen_fixcova1zi +
                 chosen_fixcovb2zi + chosen_fixcovb1zi + chosen_fixcovc2zi +
                 chosen_fixcovc1zi + fecgroups2zi(0) + fecgroups1zi(0) + 
                 fecpatchzi(patchnumber) + fecyearzi(yearnumber) + fec_dev);
-              
-            } else {
-              
-              double mainsum = rimeotam(feccoefs, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                0.0, 0.0, static_cast<double>(actualages(i)), inda1, inda2,
-                indb1, indb2, indc1, indc2, anna1, anna2, annb1, annb2, annc1,
-                annc2, dens, false);
-              
-              preoutx = (mainsum + chosen_randcova2 + chosen_randcova1 +
-                chosen_randcovb2 + chosen_randcovb1 + chosen_randcovc2 +
-                chosen_randcovc1 + chosen_fixcova2 + chosen_fixcova1 +
-                chosen_fixcovb2 + chosen_fixcovb1 + chosen_fixcovc2 +
-                chosen_fixcovc1 + fecgroups2(0) + fecgroups1(0) + 
-                vital_patch(patchnumber, 1) + vital_year(yearnumber, 1) +
-                fec_dev);
             }
             
             if (fecdist == 0 || fecdist == 1) {
               // Poisson and negative binomial fecundity
+              if (preoutx > exp_tol) preoutx = exp_tol;
+              double fec_out = exp(preoutx) * fecmod;
               
               if (feczero) {
-                if (preoutx > exp_tol) preoutx = exp_tol;
-                if (!sparse) {
-                  fectransmat(0, i) = (exp(preoutx) / (1.0 + exp(preoutx))) * fecmod;
-                } else {
-                  fectransmat_sp(0, i) = (exp(preoutx) / (1.0 + exp(preoutx))) * fecmod;
-                }
+                // Expected value of a zero-inflated count:
+                // (1 - P(structural zero)) * conditional mean
+                if (preoutx_zi > exp_tol) preoutx_zi = exp_tol;
+                fec_out = (1.0 - (exp(preoutx_zi) / (1.0 + exp(preoutx_zi)))) *
+                  fec_out;
+              }
+              
+              if (!sparse) {
+                fectransmat(0, i) = fec_out;
+              
               } else {
-                if (preoutx > exp_tol) preoutx = exp_tol;
-                
-                if (!sparse) {
-                  fectransmat(0, i) = exp(preoutx) * fecmod;
-                } else {
-                  fectransmat_sp(0, i) = exp(preoutx) * fecmod;
-                }
+                fectransmat_sp(0, i) = fec_out;
               }
             } else if (fecdist == 2) {
               // Gaussian fecundity

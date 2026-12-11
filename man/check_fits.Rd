@@ -23,7 +23,9 @@ without \code{"_model"}.}
 model tables.}
 \item{failed}{The number of candidate models with inestimable log-likelihood.}
 \item{degenerate}{\code{TRUE} if any random-effect standard deviation in
-the best-fit model exceeds \code{max_sd}.}
+the best-fit model exceeds \code{max_sd}. Always \code{FALSE} for models
+with the identity link, such as Gaussian models, whose standard deviations
+are on the scale of the response.}
 }
 \description{
 Function \code{check_fits()} summarizes, for each vital rate estimated by

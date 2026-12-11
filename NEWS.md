@@ -52,6 +52,8 @@
 * Function actualstage3() now yields appropriately indexed data frames as output
   for historical and age-by-stage MPMs.
   
+* Corrected inappropriate fecundity estimation in fleslie() under zero-inflation.
+  
 # lefko3 6.7.4 (2026-11-26)
 
 ## USER VISIBLE CHANGES
