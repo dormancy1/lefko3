@@ -6450,21 +6450,29 @@ refit_vrm <- function(modelsuite, vitalrate, drop = NULL, zi_random = TRUE,
   return(modelsuite)
 }
 
-#' Check Vital Rate Model Fits in a lefkoMod Object
+#' Check Vital Rate Model Fits in lefkoMod and lefkoModList Objects
 #' 
 #' Function \code{check_fits()} summarizes, for each vital rate estimated by
 #' \code{\link{modelsearch}()}, the number of candidate models, how many failed
-#' to fit, and whether the best-fit model appears degenerate.
+#' to fit, and whether the best-fit model appears degenerate. It handles both
+#' single model suites (\code{lefkoMod} objects) and bootstrapped model suites
+#' (\code{lefkoModList} objects).
 #' 
 #' @name check_fits
 #' 
-#' @param modelsuite A \code{lefkoMod} object, ideally made with
-#' \code{show.model.tables = TRUE}.
+#' @param modelsuite A \code{lefkoMod} object, or a \code{lefkoModList} object
+#' such as one produced by running \code{\link{modelsearch}()} on bootstrapped
+#' data. Ideally made with \code{show.model.tables = TRUE}.
 #' @param max_sd The largest random-effect standard deviation, on the link
 #' scale, regarded as plausible. Defaults to \code{5}.
 #' 
 #' @return A data frame with one row per estimated vital rate, and the
-#' following variables:
+#' following variables. If \code{modelsuite} is a \code{lefkoModList} object,
+#' then the rows for all bootstrapped model suites are stacked into a single
+#' data frame, with an extra first column:
+#' \item{bootstrap}{The number of the bootstrapped model suite, giving its
+#' position in the \code{lefkoModList} object. Only included if
+#' \code{modelsuite} is a \code{lefkoModList} object.}
 #' \item{vitalrate}{The vital rate, named as in the \code{lefkoMod} object
 #' without \code{"_model"}.}
 #' \item{candidates}{The number of candidate models. Equals \code{1} if
@@ -6486,6 +6494,10 @@ refit_vrm <- function(modelsuite, vitalrate, drop = NULL, zi_random = TRUE,
 #' Failed candidate models may be ignored if the best-fit model is valid, but
 #' if many fail, the selected model may not be the one that would be chosen
 #' if all had been estimated. See \code{\link{refit_vrm}()}.
+#' 
+#' With a \code{lefkoModList} object, a vital rate whose model is not
+#' estimated in some bootstrapped model suites, for example because it is a
+#' constant in those replicates, simply has no row for those replicates.
 #' 
 #' @seealso \code{\link{modelsearch}()}
 #' @seealso \code{\link{refit_vrm}()}
@@ -6524,18 +6536,67 @@ refit_vrm <- function(modelsuite, vitalrate, drop = NULL, zi_random = TRUE,
 #'   show.model.tables = TRUE, data_out = TRUE, quiet = "partial")
 #' 
 #' check_fits(cyp_mod)
+#' 
+#' # Bootstrapped model suites give one data frame, with a bootstrap column
+#' cyp_boot <- bootstrap3(cypraw_v1, reps = 2)
+#' cyp_mod_boot <- modelsearch(cyp_boot, historical = FALSE,
+#'   approach = "mixed", vitalrates = c("surv", "fec"), suite = "size",
+#'   size = c("size3added", "size2added", "size1added"), fecdist = "poisson",
+#'   fec.zero = TRUE, show.model.tables = TRUE, quiet = "partial")
+#' 
+#' check_fits(cyp_mod_boot)
 #' }
 #' 
 #' @export check_fits
 check_fits <- function(modelsuite, max_sd = 5) {
-  if (!inherits(modelsuite, "lefkoMod")) {
-    stop("Argument modelsuite must be a lefkoMod object.", call. = FALSE)
-  }
   if (length(max_sd) != 1 || !is.numeric(max_sd) || is.na(max_sd) ||
       max_sd <= 0) {
     stop("Argument max_sd must be a single positive number.", call. = FALSE)
   }
   
+  if (inherits(modelsuite, "lefkoModList")) {
+    if (!length(modelsuite)) {
+      stop("Argument modelsuite is an empty lefkoModList object.",
+        call. = FALSE)
+    }
+    not_mod <- which(!vapply(modelsuite, inherits, logical(1), "lefkoMod"))
+    if (length(not_mod)) {
+      stop("Element(s) ", paste(not_mod, collapse = ", "), " of argument ",
+        "modelsuite are not lefkoMod objects.", call. = FALSE)
+    }
+    
+    out <- do.call(rbind, lapply(seq_along(modelsuite), function(i) {
+      fits <- .check_fits_one(modelsuite[[i]], max_sd)
+      cbind(data.frame(bootstrap = rep(i, nrow(fits))), fits)
+    }))
+    rownames(out) <- NULL
+    return(out)
+  }
+  
+  if (!inherits(modelsuite, "lefkoMod")) {
+    stop("Argument modelsuite must be a lefkoMod or lefkoModList object.",
+      call. = FALSE)
+  }
+  
+  return(.check_fits_one(modelsuite, max_sd))
+}
+
+#' Check Vital Rate Model Fits in a Single lefkoMod Object
+#' 
+#' Function \code{.check_fits_one()} does the work of
+#' \code{\link{check_fits}()} for one \code{lefkoMod} object.
+#' 
+#' @name .check_fits_one
+#' 
+#' @param modelsuite A \code{lefkoMod} object.
+#' @param max_sd The largest plausible random-effect standard deviation.
+#' 
+#' @return A data frame with variables \code{vitalrate}, \code{candidates},
+#' \code{failed}, and \code{degenerate}, and one row per estimated vital rate.
+#' 
+#' @keywords internal
+#' @noRd
+.check_fits_one <- function(modelsuite, max_sd) {
   vr <- sub("_model$", "", grep("_model$", names(modelsuite), value = TRUE))
   vr <- vr[vapply(vr, function(v) is.object(modelsuite[[paste0(v, "_model")]]),
     logical(1))]

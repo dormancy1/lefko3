@@ -4,7 +4,8 @@
 
 * Function check_fits() has been created to assess the quality of vital rate
   models chosen by modelsearch(). Currently assesses degeneracy, fit failure,
-  and issues resulting from invariant or small data subsets.
+  and issues resulting from invariant or small data subsets. Also covers
+  lefkoModList objects.
   
 * Function refit_vrm() has been created to refit failed or degenerate models
   resulting from modelsearch()'s model estimation and selection protocols.
@@ -18,6 +19,8 @@
 * Function drop_data() now slims down lefkoMod and lefkoModList objects by
   eliminating data subsets and realigning the saved workspace to the global
   workspace.
+  
+* Unit tests added for dominant functions of lefko3.
 
 ## USER VISIBLE CHANGES
 
@@ -28,7 +31,7 @@
   global model definitions.
   
 * Function modelsearch() now refits without individual identity when the
-  best-fit mixed model fails to fit."
+  best-fit mixed model fails to fit.
   
 * Vignette updates.
   

@@ -2,20 +2,26 @@
 % Please edit documentation in R/modelselection.R
 \name{check_fits}
 \alias{check_fits}
-\title{Check Vital Rate Model Fits in a lefkoMod Object}
+\title{Check Vital Rate Model Fits in lefkoMod and lefkoModList Objects}
 \usage{
 check_fits(modelsuite, max_sd = 5)
 }
 \arguments{
-\item{modelsuite}{A \code{lefkoMod} object, ideally made with
-\code{show.model.tables = TRUE}.}
+\item{modelsuite}{A \code{lefkoMod} object, or a \code{lefkoModList} object
+such as one produced by running \code{\link{modelsearch}()} on bootstrapped
+data. Ideally made with \code{show.model.tables = TRUE}.}
 
 \item{max_sd}{The largest random-effect standard deviation, on the link
 scale, regarded as plausible. Defaults to \code{5}.}
 }
 \value{
 A data frame with one row per estimated vital rate, and the
-following variables:
+following variables. If \code{modelsuite} is a \code{lefkoModList} object,
+then the rows for all bootstrapped model suites are stacked into a single
+data frame, with an extra first column:
+\item{bootstrap}{The number of the bootstrapped model suite, giving its
+position in the \code{lefkoModList} object. Only included if
+\code{modelsuite} is a \code{lefkoModList} object.}
 \item{vitalrate}{The vital rate, named as in the \code{lefkoMod} object
 without \code{"_model"}.}
 \item{candidates}{The number of candidate models. Equals \code{1} if
@@ -30,7 +36,9 @@ are on the scale of the response.}
 \description{
 Function \code{check_fits()} summarizes, for each vital rate estimated by
 \code{\link{modelsearch}()}, the number of candidate models, how many failed
-to fit, and whether the best-fit model appears degenerate.
+to fit, and whether the best-fit model appears degenerate. It handles both
+single model suites (\code{lefkoMod} objects) and bootstrapped model suites
+(\code{lefkoModList} objects).
 }
 \section{Notes}{
 
@@ -43,6 +51,10 @@ This is indicated as a degenerate model.
 Failed candidate models may be ignored if the best-fit model is valid, but
 if many fail, the selected model may not be the one that would be chosen
 if all had been estimated. See \code{\link{refit_vrm}()}.
+
+With a \code{lefkoModList} object, a vital rate whose model is not
+estimated in some bootstrapped model suites, for example because it is a
+constant in those replicates, simply has no row for those replicates.
 }
 
 \examples{
@@ -78,6 +90,15 @@ cyp_mod <- modelsearch(cypraw_v1, historical = FALSE, approach = "mixed",
   show.model.tables = TRUE, data_out = TRUE, quiet = "partial")
 
 check_fits(cyp_mod)
+
+# Bootstrapped model suites give one data frame, with a bootstrap column
+cyp_boot <- bootstrap3(cypraw_v1, reps = 2)
+cyp_mod_boot <- modelsearch(cyp_boot, historical = FALSE,
+  approach = "mixed", vitalrates = c("surv", "fec"), suite = "size",
+  size = c("size3added", "size2added", "size1added"), fecdist = "poisson",
+  fec.zero = TRUE, show.model.tables = TRUE, quiet = "partial")
+
+check_fits(cyp_mod_boot)
 }
 
 }
