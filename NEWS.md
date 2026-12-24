@@ -37,6 +37,13 @@
   
 ## BUG FIXES
 
+* Function projection3() now matches the stages in argument start_frame by exact
+  name. Previously, stages whose names occur within other stage names (such as
+  Lg within XLg) were assigned to the wrong rows, and individuals were lost.
+  
+* Function projection3() now yields an error if a stage in argument start_frame
+  does not occur in the MPM.
+  
 * Start vector now resets in stochastic runs of f_projection3() when sparse
   matrices are used.
   
@@ -56,6 +63,34 @@
   for historical and age-by-stage MPMs.
   
 * Corrected inappropriate fecundity estimation in fleslie() under zero-inflation.
+  
+* Function-based MPMs now match fixed levels of year, patch, stage group, and
+  categorical individual covariates by exact name. Previously, levels whose names
+  occur within other coefficient names (such as patch 1 within patch 10, or group
+  1 within group1) could be given the wrong coefficients.
+  
+* Function append_lP() now matches populations and patches by exact name, and no
+  longer drops, misnumbers, or misaligns projections when the two inputs cover
+  different patches.
+
+* Stage group coefficients are now assigned correctly in function-based MPMs and
+  projections when stage groups are not numbered consecutively from 0.
+  
+* Stage group coefficients in vrm_input objects are now used in function-based
+  MPMs.
+  
+* Vital rate models in vrm_input objects are now treated as zero-inflated if any
+  coefficient in the binomial model is not zero, including the y-intercept,
+  other fixed terms, and stage group terms.
+  
+* The residual standard deviation of lm and glm models is now calculated with the
+  correct residual degrees of freedom.
+  
+* Annual covariate coefficients in vrm_input objects are now used in function-based
+  MPMs and projections, including those with interactions.
+  
+* Objects created with vrm_import() using interactions = TRUE and zi = FALSE no
+  longer lead to errors.
   
 # lefko3 6.7.4 (2026-11-26)
 

@@ -2040,7 +2040,8 @@ List raymccooney(const DataFrame& listofyears, const List& modelsuite,
       main_effect_2 = as<CharacterVector>(vrm_frame["main_effect_2"]);
       
       for (int i = 0; i < main_effect_1.length(); i++) {
-        if (i > 16) {
+        // Main effects have no second term
+        if (!CharacterVector::is_na(main_effect_2(i)) && main_effect_2(i) != "") {
           effects_names(i) += ":";
           effects_names(i) += main_effect_2(i);
         }
@@ -2052,7 +2053,6 @@ List raymccooney(const DataFrame& listofyears, const List& modelsuite,
     CharacterVector group_names = as<CharacterVector>(group2_frame["groups"]);
     
     bool zi_yn = false;
-    int vrm_length = vrm_frame.length();
     
     NumericVector surv_num = as<NumericVector>(vrm_frame["surv"]);
     NumericVector obs_num = as<NumericVector>(vrm_frame["obs"]);
@@ -2195,7 +2195,7 @@ List raymccooney(const DataFrame& listofyears, const List& modelsuite,
     
     NumericVector dud_zi;
     
-    if (vrm_length > 16) {
+    if (vrm_frame.containsElementNamed("fec_zi")) {
       zi_yn = true;
       
       sizea_zi = as<NumericVector>(vrm_frame["sizea_zi"]);
@@ -3252,10 +3252,16 @@ List raymccooney(const DataFrame& listofyears, const List& modelsuite,
     
     bool current_check = false;
     for (int i = 0; i < modelparams.length(); i++) {
-      for (int j = 0; j < 17; j++) {
+      for (int j = 0; j < main_effect_1.length(); j++) {
         current_check = stringcompare_hard(as<std::string>(mainparams(i)), as<std::string>(main_effect_1(j)));
         
         if (current_check) modelparams(i) = main_effect_1(j);
+      }
+      
+      // Stage group terms are held in their own data frames
+      if (stringcompare_hard(as<std::string>(mainparams(i)), "group2") ||
+          stringcompare_hard(as<std::string>(mainparams(i)), "group1")) {
+        modelparams(i) = mainparams(i);
       }
     }
     
@@ -3588,7 +3594,8 @@ List mothermccooney(const DataFrame& listofyears, const List& modelsuite,
       main_effect_2 = as<CharacterVector>(vrm_frame["main_effect_2"]);
       
       for (int i = 0; i < main_effect_1.length(); i++) {
-        if (i > 16) {
+        // Main effects have no second term
+        if (!CharacterVector::is_na(main_effect_2(i)) && main_effect_2(i) != "") {
           effects_names(i) += ":";
           effects_names(i) += main_effect_2(i);
         }
@@ -3600,8 +3607,6 @@ List mothermccooney(const DataFrame& listofyears, const List& modelsuite,
     CharacterVector group_names = as<CharacterVector>(group2_frame["groups"]);
     
     bool zi_yn = false;
-    
-    int vrm_length = vrm_frame.length();
     
     NumericVector surv_num = as<NumericVector>(vrm_frame["surv"]);
     NumericVector fec_num = as<NumericVector>(vrm_frame["fec"]);
@@ -3629,7 +3634,7 @@ List mothermccooney(const DataFrame& listofyears, const List& modelsuite,
     
     NumericVector dud_zi;
     
-    if (vrm_length > 16) {
+    if (vrm_frame.containsElementNamed("fec_zi")) {
       zi_yn = true;
       
       fec_zi = as<NumericVector>(vrm_frame["fec_zi"]);
@@ -3863,11 +3868,17 @@ List mothermccooney(const DataFrame& listofyears, const List& modelsuite,
     
     bool current_check = false;
     for (int i = 0; i < modelparams.length(); i++) {
-      for (int j = 0; j < 17; j++) {
+      for (int j = 0; j < main_effect_1.length(); j++) {
         current_check = stringcompare_hard(as<std::string>(mainparams(i)),
           as<std::string>(main_effect_1(j)));
         
         if (current_check) modelparams(i) = main_effect_1(j);
+      }
+      
+      // Stage group terms are held in their own data frames
+      if (stringcompare_hard(as<std::string>(mainparams(i)), "group2") ||
+          stringcompare_hard(as<std::string>(mainparams(i)), "group1")) {
+        modelparams(i) = mainparams(i);
       }
     }
     
@@ -4395,7 +4406,8 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
         main_effect_2 = as<CharacterVector>(vrm_frame["main_effect_2"]);
         
         for (int i = 0; i < main_effect_1.length(); i++) {
-          if (i > 16) {
+          // Main effects have no second term
+          if (!CharacterVector::is_na(main_effect_2(i)) && main_effect_2(i) != "") {
             effects_names(i) += ":";
             effects_names(i) += main_effect_2(i);
           }
@@ -4407,8 +4419,6 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
       CharacterVector group_names = as<CharacterVector>(group2_frame["groups"]);
       
       bool zi_yn = false;
-      
-      int vrm_length = vrm_frame.length();
       
       NumericVector surv_num = as<NumericVector>(vrm_frame["surv"]);
       NumericVector obs_num = as<NumericVector>(vrm_frame["obs"]);
@@ -4551,7 +4561,7 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
       
       NumericVector dud_zi;
       
-      if (vrm_length > 16) {
+      if (vrm_frame.containsElementNamed("fec_zi")) {
         zi_yn = true;
         
         sizea_zi = as<NumericVector>(vrm_frame["sizea_zi"]);
@@ -5635,11 +5645,11 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
     DataFrame sf_intermediate = DataFrame(stageframe);
     sframe = sf_intermediate;
     
-    CharacterVector maingroups_int = as<CharacterVector>(sframe["group"]);
-    CharacterVector maingroups_int2 = unique(maingroups_int);
-    
-    CharacterVector maingroups_sorted = stringsort(maingroups_int2);
-    maingroups = as<RObject>(maingroups_sorted);
+    // Coefficients are looked up by group number, so all groups from 0 are needed
+    IntegerVector maingroups_int = as<IntegerVector>(sframe["group"]);
+    IntegerVector maingroups_all = seq(0, max(maingroups_int));
+    CharacterVector maingroups_ch = as<CharacterVector>(maingroups_all);
+    maingroups = as<RObject>(maingroups_ch);
     
   } else if (format < 5) {
     throw Rcpp::exception("A stageframe is required for all MPM formats except Leslie MPMs.", false);
@@ -10149,7 +10159,8 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
   melchett_stageframe_stageid_ = as<IntegerVector>(melchett_stageframe_["stage_id"]);
   melchett_stageframe_length = static_cast<int>(melchett_stageframe_alive_.n_elem);
   melchett_stageframe_group_ = as<IntegerVector>(melchett_stageframe_["group"]);
-  maingroups_ = seq(min(melchett_stageframe_group_), max(melchett_stageframe_group_));
+  // Coefficients are looked up by group number, so all groups from 0 are needed
+  maingroups_ = seq(0, max(melchett_stageframe_group_));
   
   //Rcout << "mpm_create I.     " << endl;
   
@@ -17691,11 +17702,13 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
       arma::vec start_values = as<arma::vec>(start_thru["value"]);
       
       // Here we will check to make sure the row designations are consistent
-      // with the stageframe, and if not, fix them
-      StringVector startframe_stage2 = as<StringVector>(start_thru["stage2"]);
-      StringVector startframe_stage1 = as<StringVector>(start_thru["stage1"]);
-      IntegerVector startframe_age2 = as<IntegerVector>(start_thru["age2"]);
-      int startframe_rows = startframe_stage2.length();
+      // with the stageframe, and if not, fix them. Stage names must match exactly,
+      // because some stage names occur within others (e.g. Lg within XLg).
+       StringVector startframe_stage2 = as<StringVector>(start_thru["stage2"]);
+       StringVector startframe_stage1 = as<StringVector>(start_thru["stage1"]);
+       IntegerVector startframe_age2 = as<IntegerVector>(start_thru["age2"]);
+       int startframe_rows = startframe_stage2.length();
+      LogicalVector startframe_found (startframe_rows, false);
       
       if (agestage_format) {
         StringVector agestages_stage = as<StringVector>(agestages["stage"]);
@@ -17704,9 +17717,11 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
         
         for (int i = 0; i < startframe_rows; i++) { 
           for (int j = 0; j < agestages_rows; j++) {
-            if (stringcompare_simple(String(agestages_stage(j)), String(startframe_stage2(i))) &&
+            if (stringcompare_hard(String(agestages_stage(j)), String(startframe_stage2(i))) &&
                 agestages_age(j) == startframe_age2(i)) {
               start_elems(i) = j;
+              startframe_found(i) = true;
+              break;
             }
           }
         }
@@ -17717,9 +17732,11 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
         
         for (int i = 0; i < startframe_rows; i++) {
           for (int j = 0; j < hstages_rows; j++) {
-            if (stringcompare_simple(String(hstages_stage2(j)), String(startframe_stage2(i))) &&
-                stringcompare_simple(String(hstages_stage1(j)), String(startframe_stage1(i)))) {
+            if (stringcompare_hard(String(hstages_stage2(j)), String(startframe_stage2(i))) &&
+                stringcompare_hard(String(hstages_stage1(j)), String(startframe_stage1(i)))) {
               start_elems(i) = j;
+              startframe_found(i) = true;
+              break;
             }
           }
         }
@@ -17729,11 +17746,27 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
         
         for (int i = 0; i < startframe_rows; i++) { 
           for (int j = 0; j < stageframe_rows; j++) {
-            if (LefkoUtils::stringcompare_simple(String(stageframe_stage2(j)),
-                  String(startframe_stage2(i)))) {
+            if (stringcompare_hard(String(stageframe_stage2(j)),
+                String(startframe_stage2(i)))) {
               start_elems(i) = j;
+              startframe_found(i) = true;
+              break;
             }
           }
+        }
+      }
+      
+      for (int i = 0; i < startframe_rows; i++) {
+        if (!startframe_found(i)) {
+          std::string missing_stage = as<std::string>(startframe_stage2(i));
+          std::string message = "Stage " + missing_stage +
+            " in argument start_frame does not occur in this MPM with the given " +
+            "age or stage in time t-1.";
+          if (!agestage_format && !historical) {
+            message = "Stage " + missing_stage +
+              " in argument start_frame does not occur in this MPM.";
+          }
+          throw Rcpp::exception(message.c_str(), false);
         }
       }
       

@@ -20,61 +20,62 @@ using namespace arma;
 // 6. bool stringcompare_hard  Compares Two Strings Literally
 // 7. List stringcompare_soft  Compares Two Strings, Assessing Inclusion
 // 8. bool stringcompare_simple  Compares Two Strings, Assessing Inclusion
-// 9. bool stringcompare_x  Compares Three Strings for Interaction Notation
-// 10. CharacterVector stringsort  Sort String Elements
+// 9. is_term_level  Test Whether a Model Term Is a Particular Level of a Categorical Variable
+// 10. bool stringcompare_x  Compares Three Strings for Interaction Notation
+// 11. CharacterVector stringsort  Sort String Elements
 // 
-// 11. IntegerVector int_sort  Sort Integer Elements
-// 12. IntegerMatrix refsort_num  Index a Numeric Vector According to a Reference Vector
-// 13. IntegerVector refsort_str  Index a String Vector According to a Reference Vector
-// 14. IntegerMatrix refsort_str_m  Index a String Matrix According to a Reference Vector
+// 12. IntegerVector int_sort  Sort Integer Elements
+// 13. IntegerMatrix refsort_num  Index a Numeric Vector According to a Reference Vector
+// 14. IntegerVector refsort_str  Index a String Vector According to a Reference Vector
+// 15. IntegerMatrix refsort_str_m  Index a String Matrix According to a Reference Vector
 // 
-// 15. arma::sp_mat spmat_log  Calculate Logarithms of Non-Zero Elements of Sparse Matrix
-// 16. Rcpp::IntegerVector shrink  Resize an IntegerVector
-// 17. IntegerVector index_l3  Find Indices of a Matching String in a StringVector
+// 16. arma::sp_mat spmat_log  Calculate Logarithms of Non-Zero Elements of Sparse Matrix
+// 17. Rcpp::IntegerVector shrink  Resize an IntegerVector
+// 18. IntegerVector index_l3  Find Indices of a Matching String in a StringVector
 // 
-// 18. List df_subset  Subset Data Frame By A Specific Variable
-// 19. bool df_compare  Check If Two Data Frames Are Equal
-// 20. List df_subset_byrow  Subset Data Frame By Integer Vector of Row Numbers
-// 21. List df_remove  Remove Rows With Specific Index Values From Data Frame
-// 22. List df_shedrows  Shrink Data Frame According to Index Vector
-// 23. bool df_duplicates  Search for Duplicate Data Frame Values
-// 24. DataFrame df_rbind  Bind Two Data Frames By Row
+// 19. List df_subset  Subset Data Frame By A Specific Variable
+// 20. bool df_compare  Check If Two Data Frames Are Equal
+// 21. List df_subset_byrow  Subset Data Frame By Integer Vector of Row Numbers
+// 22. List df_remove  Remove Rows With Specific Index Values From Data Frame
+// 23. List df_shedrows  Shrink Data Frame According to Index Vector
+// 24. bool df_duplicates  Search for Duplicate Data Frame Values
+// 25. DataFrame df_rbind  Bind Two Data Frames By Row
 // 
-// 25. List exp_grd  Repeat First Vector for Each Element of Second Vector
+// 26. List exp_grd  Repeat First Vector for Each Element of Second Vector
 // 
-// 26. List numeric_extractor  Extract Key Components From Simple Numerical Model
-// 27. List glm_extractor  Extract Key Components of lm/glm/negbin Objects
-// 28. List vglm_extractor  Extract Key Components of vglm Objects
-// 29. List zeroinfl_extractor  Extract Key Components of zeroinfl Objects
-// 30. List lme4_extractor  Extract Key Components of merMod Objects
-// 31. List glmmTMB_extractor  Extract Key Components of glmmTMB Objects
-// 32. List S3_extractor  Extract Core Components From S3 Vital Rate Models
-// 33. List S4_extractor  Extract Core Components From S4 Vital Rate Models
-// 34. List vrm_extractor  Extract Core Components of vrm_input Models
+// 27. List numeric_extractor  Extract Key Components From Simple Numerical Model
+// 28. List glm_extractor  Extract Key Components of lm/glm/negbin Objects
+// 29. List vglm_extractor  Extract Key Components of vglm Objects
+// 30. List zeroinfl_extractor  Extract Key Components of zeroinfl Objects
+// 31. List lme4_extractor  Extract Key Components of merMod Objects
+// 32. List glmmTMB_extractor  Extract Key Components of glmmTMB Objects
+// 33. List S3_extractor  Extract Core Components From S3 Vital Rate Models
+// 34. List S4_extractor  Extract Core Components From S4 Vital Rate Models
+// 35. List vrm_extractor  Extract Core Components of vrm_input Models
 // 
-// 35. NumericMatrix revelations  Create Matrices of Year and Patch Terms in Models
-// 36. double rimeotam  Create a Summation of Most Terms Needed in Vital Rate Calculation
-// 37. arma::ivec foi_counter  Count Elements in Each Random Individual Covariate Portion of Model
-// 38. NumericVector flightoficarus  Create Vector of Random Individual Covariate Terms
-// 39. StringVector bootson  Create Concatenated Vector of Random Individual Covariate Term Names
-// 40. NumericVector zero_flightoficarus  Create Vector of Random Individual Covariate Terms for Zero-Inflated Models
-// 41. StringVector zero_bootson  Create Concatenated Vector of Random Individual Covariate Term Names from a Zero-Inflated Model
-// 42. arma::imat foi_index  Create Index of Element Numbers for Random Individual Covariate Terms
-// 43. NumericMatrix revelations_leslie  Create Matrices of Year and Patch Terms in Models in Leslie Models
-// 44. arma::imat foi_index_leslie  Create Index of Element Numbers for Random Individual Covariate Terms in Leslie Models
-// 45. List modelextract  Extract Coefficients from Linear Vital Rate Models
+// 36. NumericMatrix revelations  Create Matrices of Year and Patch Terms in Models
+// 37. double rimeotam  Create a Summation of Most Terms Needed in Vital Rate Calculation
+// 38. arma::ivec foi_counter  Count Elements in Each Random Individual Covariate Portion of Model
+// 39. NumericVector flightoficarus  Create Vector of Random Individual Covariate Terms
+// 40. StringVector bootson  Create Concatenated Vector of Random Individual Covariate Term Names
+// 41. NumericVector zero_flightoficarus  Create Vector of Random Individual Covariate Terms for Zero-Inflated Models
+// 42. StringVector zero_bootson  Create Concatenated Vector of Random Individual Covariate Term Names from a Zero-Inflated Model
+// 43. arma::imat foi_index  Create Index of Element Numbers for Random Individual Covariate Terms
+// 44. NumericMatrix revelations_leslie  Create Matrices of Year and Patch Terms in Models in Leslie Models
+// 45. arma::imat foi_index_leslie  Create Index of Element Numbers for Random Individual Covariate Terms in Leslie Models
+// 46. List modelextract  Extract Coefficients from Linear Vital Rate Models
 // 
-// 46. double preouterator  Estimate Value for Vital Rate Based on Inputs
-// 47. List jerzeibalowski  Estimate All Elements of Function-based Population Projection Matrix
-// 48. List motherbalowski  Estimate All Elements of Function-based Leslie Population Projection Matrix
+// 47. double preouterator  Estimate Value for Vital Rate Based on Inputs
+// 48. List jerzeibalowski  Estimate All Elements of Function-based Population Projection Matrix
+// 49. List motherbalowski  Estimate All Elements of Function-based Leslie Population Projection Matrix
 // 
-// 49. DataFrame loy_inator  Converts Labels Element to LOY Data Frame
-// 50. void matrix_reducer  Reduces Matrices In A Function-based lefkoMat Object
-// 51. int whichbrew  Assess if MPM is ahistorical, historical, age-by-stage, or Leslie
-// 52. void pop_error  Standardized Error Messages
+// 50. DataFrame loy_inator  Converts Labels Element to LOY Data Frame
+// 51. void matrix_reducer  Reduces Matrices In A Function-based lefkoMat Object
+// 52. int whichbrew  Assess if MPM is ahistorical, historical, age-by-stage, or Leslie
+// 53. void pop_error  Standardized Error Messages
 // 
-// 53. void density_prep  Format All Density-related Variables Based on Density Inputs
-// 54. void equivalence_prep  Format All Equivalence Weight-related Variables Based on Input
+// 54. void density_prep  Format All Density-related Variables Based on Density Inputs
+// 55. void equivalence_prep  Format All Equivalence Weight-related Variables Based on Input
 
 
 
@@ -355,6 +356,53 @@ namespace LefkoUtils {
     }
     
     return same;
+  }
+  
+  //' Test Whether a Model Term Is a Particular Level of a Categorical Variable
+  //' 
+  //' This function tests whether a coefficient name refers to exactly one level
+  //' of a categorical variable. The coefficient name must end with the variable
+  //' name followed directly by the level (e.g. \code{patchid10}), or it must
+  //' include the variable name inside a function call that is followed directly
+  //' by the level (e.g. \code{as.factor(patchid)10}). Names are matched exactly,
+  //' so that level \code{1} is not found in \code{as.factor(patchid)10}, and
+  //' level \code{2} is not found in \code{as.factor(group2)1}. Interactions are
+  //' not matched.
+  //' 
+  //' @name is_term_level
+  //' 
+  //' @param term The name of the coefficient.
+  //' @param var The name of the categorical variable.
+  //' @param level The name of the level.
+  //' 
+  //' @return A logical value.
+  //' 
+  //' @keywords internal
+  //' @noRd
+  inline bool is_term_level(const std::string& term, const std::string& var,
+    const std::string& level) {
+    
+    if (var.empty() || level.empty() || term.size() <= level.size()) return false;
+    
+    std::size_t base_length = term.size() - level.size();
+    if (term.compare(base_length, level.size(), level) != 0) return false;
+    
+    std::string base = term.substr(0, base_length);
+    std::size_t var_start = base.rfind(var);
+    if (var_start == std::string::npos) return false;
+    
+    // A single colon denotes an interaction, while two denote a namespace
+    for (std::size_t i = 0; i < base.size(); i++) {
+      if (base[i] == ':') {
+        if (i + 1 < base.size() && base[i + 1] == ':') {
+          i++;
+        } else {
+          return false;
+        }
+      }
+    }
+    
+    return (var_start + var.size() == base.size() || base.back() == ')');
   }
   
   //' Compares Three Strings for Interaction Notation
@@ -2288,9 +2336,15 @@ namespace LefkoUtils {
     for (int i = 0; i < no_residuals; i++) {
       sum_squared_residuals += (residuals(i) * residuals(i));
     }
-    if (no_residuals > 2) {
-      sigma = sum_squared_residuals / (static_cast<double>(no_residuals) - 2.0);
-      sigma = sqrt(sigma);
+    
+    // Residual degrees of freedom depend on the number of estimated coefficients
+    double df_residual = static_cast<double>(no_residuals) -
+      static_cast<double>(sum(!is_na(coefs)));
+    if (object.containsElementNamed("df.residual")) {
+      df_residual = as<double>(object["df.residual"]);
+    }
+    if (df_residual > 0.0) {
+      sigma = sqrt(sum_squared_residuals / df_residual);
     }
     
     Rcpp::List output = List::create(_["class"] = object_class, _["family"] = resp_family,
@@ -3205,20 +3259,20 @@ namespace LefkoUtils {
     NumericVector indcovc2_zi = as<NumericVector>(object["indcovc2_zi"]);
     NumericVector indcovc1_zi = as<NumericVector>(object["indcovc1_zi"]);
     
-    double zi_year_sum = sum(year_zi);
-    double zi_patch_sum = sum(patch_zi);
-    double zi_indcova2_sum = sum(indcova2_zi);
-    double zi_indcova1_sum = sum(indcova1_zi);
-    double zi_indcovb2_sum = sum(indcovb2_zi);
-    double zi_indcovb1_sum = sum(indcovb1_zi);
-    double zi_indcovc2_sum = sum(indcovc2_zi);
-    double zi_indcovc1_sum = sum(indcovc1_zi);
+    NumericVector group2_zi_check = as<NumericVector>(object["group2_zi"]);
+    NumericVector group1_zi_check = as<NumericVector>(object["group1_zi"]);
     
-    double zi_sum = zi_year_sum + zi_patch_sum + zi_indcova2_sum + zi_indcova1_sum +
-      zi_indcovb2_sum + zi_indcovb1_sum + zi_indcovc2_sum + zi_indcovc1_sum;
+    // Any non-zero coefficient in the binomial model denotes zero-inflation
+    List all_zi = List::create(zi_coefs, year_zi, patch_zi, group2_zi_check,
+      group1_zi_check, indcova2_zi, indcova1_zi, indcovb2_zi, indcovb1_zi,
+      indcovc2_zi, indcovc1_zi);
     
-    if (zi_sum != 0.0) {
-      zero_inflation = true;
+    for (int i = 0; i < static_cast<int>(all_zi.length()); i++) {
+      NumericVector current_zi = as<NumericVector>(all_zi(i));
+      
+      for (int j = 0; j < static_cast<int>(current_zi.length()); j++) {
+        if (current_zi(j) != 0.0) zero_inflation = true;
+      }
     }
     
     if (zero_truncation && zero_inflation) {
@@ -3313,7 +3367,7 @@ namespace LefkoUtils {
     
     if (no_group2_zi > 0) {
       for (int i = 0; i < no_group2_zi; i++) {
-        group1_zi_names[i] = "group2" + group2_zi_names[i];
+        group2_zi_names[i] = "group2" + group2_zi_names[i];
       }
       zi_vars = concat_str(zi_vars, group2_zi_names);
       zi_coefs = concat_dbl(zi_coefs, group2_zi);
@@ -4517,101 +4571,44 @@ namespace LefkoUtils {
     NumericVector coef_vec(514);
     
     for (int i = 0; i < no_fixed_vars; i++) {
+      std::string term = as<std::string>(fixed_vars(i));
+      
       for (int j = 0; j < no_years; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_vars(i)),
-          as<std::string>(mainyears_text(j)), false)) {
+        std::string level = as<std::string>(mainyears_text(j));
+        if (is_term_level(term, year2var, level) || is_term_level(term, "year", level)) {
           year_coefs(j) = fixed_slopes(i);
         }
       }
       
       for (int j = 0; j < no_patches; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_vars(i)), patchvar, false) ||
-            stringcompare_simple(as<std::string>(fixed_vars(i)), "patch", false)) {
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)),
-            as<std::string>(mainpatches(j)), false)) {
-            patch_coefs(j) = fixed_slopes(i);
-          }
+        std::string level = as<std::string>(mainpatches(j));
+        if (is_term_level(term, patchvar, level) || is_term_level(term, "patch", level)) {
+          patch_coefs(j) = fixed_slopes(i);
         }
       }
       
       for (int j = 0; j < no_groups; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_vars(i)), group2var, false)) {
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)),
-            as<std::string>(maingroups_text(j)), false)) {
-            group2_coefs(j) = fixed_slopes(i);
-          }
-        }
-      }
-      for (int j = 0; j < no_groups; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_vars(i)), group1var, false)) {
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)),
-            as<std::string>(maingroups_text(j)), false)) {
-            group1_coefs(j) = fixed_slopes(i);
-          }
-        }
+        std::string level = as<std::string>(maingroups_text(j));
+        if (is_term_level(term, group2var, level)) group2_coefs(j) = fixed_slopes(i);
+        if (is_term_level(term, group1var, level)) group1_coefs(j) = fixed_slopes(i);
       }
       
-      if (no_indcova_names > 0) {
-        for (int j = 0; j < no_indcova_names; j++) {
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)), indcova2var, false)) {
-            std::string new_check = stringremove(as<std::string>(fixed_vars(i)), indcova2var);
-            
-            if (!stringcompare_hard(as<std::string>(fixed_vars(i)), new_check) &&
-                stringcompare_simple(new_check, as<std::string>(indcova_names(j)), false)) {
-              indcova2s(j) = fixed_slopes(i);
-            }
-          }
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)), indcova1var, false)) {
-            std::string new_check = stringremove(as<std::string>(fixed_vars(i)), indcova1var);
-            
-            if (!stringcompare_hard(as<std::string>(fixed_vars(i)), new_check) &&
-                stringcompare_simple(new_check, as<std::string>(indcova_names(j)), false)) {
-              indcova1s(j) = fixed_slopes(i);
-            }
-          }
-        }
+      for (int j = 0; j < no_indcova_names; j++) {
+        std::string level = as<std::string>(indcova_names(j));
+        if (is_term_level(term, indcova2var, level)) indcova2s(j) = fixed_slopes(i);
+        if (is_term_level(term, indcova1var, level)) indcova1s(j) = fixed_slopes(i);
       }
       
-      if (no_indcovb_names > 0) {
-        for (int j = 0; j < no_indcovb_names; j++) {
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)), indcovb2var, false)) {
-            std::string new_check = stringremove(as<std::string>(fixed_vars(i)), indcovb2var);
-            
-            if (!stringcompare_hard(as<std::string>(fixed_vars(i)), new_check) &&
-                stringcompare_simple(new_check, as<std::string>(indcovb_names(j)), false)) {
-              indcovb2s(j) = fixed_slopes(i);
-            }
-          }
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)), indcovb1var, false)) {
-            std::string new_check = stringremove(as<std::string>(fixed_vars(i)), indcovb1var);
-            
-            if (!stringcompare_hard(as<std::string>(fixed_vars(i)), new_check) &&
-                stringcompare_simple(new_check, as<std::string>(indcovb_names(j)), false)) {
-              indcovb1s(j) = fixed_slopes(i);
-            }
-          }
-        }
+      for (int j = 0; j < no_indcovb_names; j++) {
+        std::string level = as<std::string>(indcovb_names(j));
+        if (is_term_level(term, indcovb2var, level)) indcovb2s(j) = fixed_slopes(i);
+        if (is_term_level(term, indcovb1var, level)) indcovb1s(j) = fixed_slopes(i);
       }
       
-      if (no_indcovc_names > 0) {
-        for (int j = 0; j < no_indcovc_names; j++) {
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)), indcovc2var, false)) {
-            std::string new_check = stringremove(as<std::string>(fixed_vars(i)), indcovc2var);
-            
-            if (!stringcompare_hard(as<std::string>(fixed_vars(i)), new_check) &&
-                stringcompare_simple(new_check, as<std::string>(indcovc_names(j)), false)) {
-              indcovc2s(j) = fixed_slopes(i);
-            }
-          }
-          if (stringcompare_simple(as<std::string>(fixed_vars(i)), indcovc1var, false)) {
-            std::string new_check = stringremove(as<std::string>(fixed_vars(i)), indcovc1var);
-            
-            if (!stringcompare_hard(as<std::string>(fixed_vars(i)), new_check) &&
-                stringcompare_simple(new_check, as<std::string>(indcovc_names(j)), false)) {
-              indcovc1s(j) = fixed_slopes(i);
-            }
-          }
-        }
+      for (int j = 0; j < no_indcovc_names; j++) {
+        std::string level = as<std::string>(indcovc_names(j));
+        if (is_term_level(term, indcovc2var, level)) indcovc2s(j) = fixed_slopes(i);
+        if (is_term_level(term, indcovc1var, level)) indcovc1s(j) = fixed_slopes(i);
       }
       
       if (stringcompare_simple(as<std::string>(fixed_vars(i)), "ntercep", false)) {
@@ -5382,88 +5379,44 @@ namespace LefkoUtils {
     }
     
     for (int i = 0; i < no_fixed_zi_slopes; i++) {
+      std::string zi_term = as<std::string>(fixed_zi_vars(i));
+      
       for (int j = 0; j < no_years; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-          as<std::string>(mainyears_text(j)), false)) {
+        std::string level = as<std::string>(mainyears_text(j));
+        if (is_term_level(zi_term, year2var, level) || is_term_level(zi_term, "year", level)) {
           zeroyear_coefs(j) = fixed_zi_slopes(i);
         }
       }
+      
       for (int j = 0; j < no_patches; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), patchvar, false) ||
-            stringcompare_simple(as<std::string>(fixed_zi_vars(i)), "patch", false)) {
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-            as<std::string>(mainpatches(j)), false)) {
-            zeropatch_coefs(j) = fixed_zi_slopes(i);
-          }
+        std::string level = as<std::string>(mainpatches(j));
+        if (is_term_level(zi_term, patchvar, level) || is_term_level(zi_term, "patch", level)) {
+          zeropatch_coefs(j) = fixed_zi_slopes(i);
         }
       }
       
       for (int j = 0; j < no_groups; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), group2var, false)) {
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-            as<std::string>(maingroups_text(j)), false)) {
-            zerogroup2_coefs(j) = fixed_zi_slopes(i);
-          }
-        }
-      }
-      for (int j = 0; j < no_groups; j++) {
-        if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), group1var, false)) {
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-            as<std::string>(maingroups_text(j)), false)) {
-            zerogroup1_coefs(j) = fixed_zi_slopes(i);
-          }
-        }
+        std::string level = as<std::string>(maingroups_text(j));
+        if (is_term_level(zi_term, group2var, level)) zerogroup2_coefs(j) = fixed_zi_slopes(i);
+        if (is_term_level(zi_term, group1var, level)) zerogroup1_coefs(j) = fixed_zi_slopes(i);
       }
       
-      if (no_indcova_names > 0) {
-        for (int j = 0; j < no_indcova_names; j++) {
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), indcova2var, false)) {
-            if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-              as<std::string>(indcova_names(j)), false)) {
-              zeroindcova2s(j) = fixed_zi_slopes(i);
-            }
-          }
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), indcova1var, false)) {
-            if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-              as<std::string>(indcova_names(j)), false)) {
-              zeroindcova1s(j) = fixed_zi_slopes(i);
-            }
-          }
-        }
+      for (int j = 0; j < no_indcova_names; j++) {
+        std::string level = as<std::string>(indcova_names(j));
+        if (is_term_level(zi_term, indcova2var, level)) zeroindcova2s(j) = fixed_zi_slopes(i);
+        if (is_term_level(zi_term, indcova1var, level)) zeroindcova1s(j) = fixed_zi_slopes(i);
       }
       
-      if (no_indcovb_names > 0) {
-        for (int j = 0; j < no_indcovb_names; j++) {
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), indcovb2var, false)) {
-            if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-              as<std::string>(indcovb_names(j)), false)) {
-              zeroindcovb2s(j) = fixed_zi_slopes(i);
-            }
-          }
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), indcovb1var, false)) {
-            if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-              as<std::string>(indcovb_names(j)), false)) {
-              zeroindcovb1s(j) = fixed_zi_slopes(i);
-            }
-          }
-        }
+      for (int j = 0; j < no_indcovb_names; j++) {
+        std::string level = as<std::string>(indcovb_names(j));
+        if (is_term_level(zi_term, indcovb2var, level)) zeroindcovb2s(j) = fixed_zi_slopes(i);
+        if (is_term_level(zi_term, indcovb1var, level)) zeroindcovb1s(j) = fixed_zi_slopes(i);
       }
       
-      if (no_indcovc_names > 0) {
-        for (int j = 0; j < no_indcovc_names; j++) {
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), indcovc2var, false)) {
-            if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-              as<std::string>(indcovc_names(j)), false)) {
-              zeroindcovc2s(j) = fixed_zi_slopes(i);
-            }
-          }
-          if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)), indcovc1var, false)) {
-            if (stringcompare_simple(as<std::string>(fixed_zi_vars(i)),
-              as<std::string>(indcovc_names(j)), false)) {
-              zeroindcovc1s(j) = fixed_zi_slopes(i);
-            }
-          }
-        }
+      for (int j = 0; j < no_indcovc_names; j++) {
+        std::string level = as<std::string>(indcovc_names(j));
+        if (is_term_level(zi_term, indcovc2var, level)) zeroindcovc2s(j) = fixed_zi_slopes(i);
+        if (is_term_level(zi_term, indcovc1var, level)) zeroindcovc1s(j) = fixed_zi_slopes(i);
       }
       
       if (no_fixed_zi_slopes > 0) {

@@ -3446,8 +3446,8 @@ Rcpp::List append_lP(Nullable<RObject> proj1 = R_NilValue,
   
   for (int i = 0; i < static_cast<int>(proj2_labels_pop.length()); i++) {
     for (int j = 0; j < static_cast<int>(proj1_labels_pop.length()); j++) {
-      if (stringcompare_simple(String(proj2_labels_pop(i)), String(proj1_labels_pop(j)))) {
-        if (stringcompare_simple(String(proj2_labels_patch(i)), String(proj1_labels_patch(j)))) {
+      if (stringcompare_hard(String(proj2_labels_pop(i)), String(proj1_labels_pop(j)))) {
+        if (stringcompare_hard(String(proj2_labels_patch(i)), String(proj1_labels_patch(j)))) {
           proj2_labels_equivalence(i) = j;
           proj2_labels_allassigned(i) = j;
         }
@@ -3456,13 +3456,12 @@ Rcpp::List append_lP(Nullable<RObject> proj1 = R_NilValue,
   }
   
   int added_length {0};
-  int max_found_equivalence = max(proj2_labels_equivalence);
   int found_in_proj1 {0};
   
   for (int i = 0; i < potential_to_add; i++) {
     if (proj2_labels_equivalence(i) == -1) {
       added_length++;
-      proj2_labels_allassigned(i) = max_found_equivalence + added_length;
+      proj2_labels_allassigned(i) = base_length_projection - 1 + added_length;
     } else {
       found_in_proj1++;
     }
@@ -3538,7 +3537,7 @@ Rcpp::List append_lP(Nullable<RObject> proj1 = R_NilValue,
       static_cast<int>(proj2_control_index.length());
   } else if (proj2_control_int_log) {
     new_control_rows = static_cast<int>(proj1_control_index.length()) + 
-      added_length;
+      found_in_proj1 + added_length;
   } else {
     new_control_rows = static_cast<int>(proj1_control_index.length()) + 
       static_cast<int>(proj2_control_index.length());
@@ -3820,7 +3819,7 @@ Rcpp::List append_lP(Nullable<RObject> proj1 = R_NilValue,
           }
           for (int k = 0; k < pop2_size_rows(j); k++) {
             for (int l = 0; l < pop2_size_cols(j); l++) {
-              new_pop_size_mat((k + pop1_size_rows(j)), l) = old_pop2_size_mat(k, l);
+              new_pop_size_mat((k + pop1_size_rows(i)), l) = old_pop2_size_mat(k, l);
             }
           }
           
@@ -3901,7 +3900,7 @@ Rcpp::List append_lP(Nullable<RObject> proj1 = R_NilValue,
           }
           
           for (int l = 0; l < static_cast<int>(proj2_control_lengths(j)); l++) {
-            new_control(control_row_tracker, 0) = base_length_projection + j;
+            new_control(control_row_tracker, 0) = i + 1;
             new_control(control_row_tracker, 1) = proj2_reps(proj2_control_breaks(j) + l);
             new_control(control_row_tracker, 2) = proj2_times(proj2_control_breaks(j) + l);
             control_row_tracker++;
