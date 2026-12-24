@@ -335,7 +335,7 @@ lathmodelsln2 <- modelsearch(lathvertln, historical = FALSE,
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
-#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without the individual identity term.
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -392,7 +392,7 @@ lathmodelsln2p <- modelsearch(lathvertln, historical = FALSE,
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
-#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without the individual identity term.
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -651,14 +651,14 @@ which(lathmat2msens$ah_sensmats[[1]] ==
 
 # The highest stochastic sensitivity value:
 max(lathmat2msens_s$ah_sensmats[[1]][which(lathmat2mean$A[[1]] > 0)])
-#> [1] 0.4547929
+#> [1] 0.1789229
 # This value is associated with element:
 which(as.matrix(lathmat2msens_s$ah_sensmats[[1]]) ==
   max(as.matrix(lathmat2msens_s$ah_sensmats[[1]])[which(lathmat2mean$A[[1]] > 0)]))
-#> [1] 3902
+#> [1] 3779
 ```
   
-  <p style="text-indent: 20px">The highest deterministic and stochastic sensitivity values appear to be associated with transitions involving large and medium sized flowering adults. Inspecting the sensitivity matrix (type `lathmat2msens$ah_sensmats[[1]]` to view the full deterministic sensitivity matrix, or `lathmat2msens_s$ah_sensmats[[1]]` to view the full stochastic sensitivity matrix) also shows that transitions near these elements are associated with rather high sensitivities.</p>
+  <p style="text-indent: 20px">The highest deterministic and stochastic sensitivity values are associated with the same element (3779), which is the transition from medium-sized to large flowering adult in the oldest age. Inspecting the sensitivity matrix (type `lathmat2msens$ah_sensmats[[1]]` to view the full deterministic sensitivity matrix, or `lathmat2msens_s$ah_sensmats[[1]]` to view the full stochastic sensitivity matrix) also shows that transitions near this element are associated with rather high sensitivities.</p>
   
   <p style="text-indent: 20px">Let's now assess the elasticity of $\lambda$ or $\lambda_S$ to matrix elements.</p>
 
@@ -676,13 +676,13 @@ which(lathmat2melas$ah_elasmats[[1]] == max(lathmat2melas$ah_elasmats[[1]]))
 #> [1] 3903
 # The highest stochastic elasticity value:
 max(lathmat2melas_s$ah_elasmats[[1]][which(lathmat2mean$A[[1]] > 0)])
-#> [1] 0.2182454
+#> [1] 0.03322106
 # The largest stochastic elasticity is associated with element:
 which(as.matrix(lathmat2melas_s$ah_elasmats[[1]]) == max(lathmat2melas_s$ah_elasmats[[1]]))
-#> [1] 3905
+#> [1] 3903
 ```
   
-  <p style="text-indent: 20px">The deterministic analysis show similar patterns as in the sensitivity analyses, although the actual transitions differ.</p>
+  <p style="text-indent: 20px">The deterministic and stochastic analyses again agree, with the highest elasticity in both cases associated with the transition from large to medium-sized flowering adult in the oldest age (element 3903). As in the sensitivity analyses, medium-sized and large flowering adults are most important, although the actual transitions differ.</p>
   
   <p style="text-indent: 20px">Elasticity values can be treated as additive and sum to 1.0 within single matrices. This allows us to make interesting comparisons, such as to compare the elasticity of population growth rate to changes in transitions associated with specific stages. Let's conduct such an analysis, and plot the results.</p>
 
@@ -707,7 +707,7 @@ legend("topleft", c("deterministic", "stochastic"), col = c("black", "orangered"
 
 ![Figure 8.7. Elasticities by age-stage](Ch8.22-1.png)
   
-  <p style="text-indent: 20px">We see in the analysis above that in the deterministic case, the population growth rate is most elastic to changes in flowering and non-flowering mid-sized older adults. In the stochastic case, the population growth rate is most elastic to changes in the oldest and largest flowering adults. So, the differences are quite notable, and we would infer that environmental stochasticity makes a big impact here.</p>
+  <p style="text-indent: 20px">We see in the analysis above that the population growth rate is most elastic to changes in flowering and non-flowering mid-sized older adults, followed by larger flowering adults of the same age. Deterministic and stochastic results are nearly identical, and so we would infer that environmental stochasticity has little impact on these elasticities here.</p>
   
   <p style="text-indent: 20px">Our estimated elasticities can also be summarized by transition type. Let's take a look at a plot, using the `summary.lefkoElas()` function to help us assess these transition types.</p>
 
@@ -728,7 +728,7 @@ legend("topright", c("deterministic", "stochastic"), col = c("black", "orangered
 
 ![Figure 8.8. Elasticities by transition type](Ch8.23-1.png)
   
-  <p style="text-indent: 20px">We see in the plot above that deterministic and stochastic analyses generally agree about the importance and influence of transition types to population growth rate. Specifically, the population growth rate is most strongly elastic in response to changes in growth transitions, and almost completely inelastic to changes in fecundity. Shrinkage is almost as influential as growth, and stasis is almost as important in stochastic analysis.</p>
+  <p style="text-indent: 20px">We see in the plot above that deterministic and stochastic analyses agree about the importance and influence of transition types to population growth rate. Specifically, the population growth rate is most strongly elastic in response to changes in growth transitions, and almost completely inelastic to changes in fecundity. Shrinkage is almost as influential as growth, while stasis is much less important.</p>
   
   <p style="text-indent: 20px">In addition to sensitivity and elasticity analyses, we can use package `lefko3` to assess the actual impacts of demographic shifts or differences on the population growth rate. Three tools for this purpose are the life table response experiment (LTRE), and its stochastic versions the stochastic life table response experiment (sLTRE) and the small noise approximation LTRE (SNA-LTRE). All three are available via the `ltre3()` function. Below, we perform a standard deterministic LTRE to assess the impact of space on the population growth rate. This is done via a comparison of patch-level demography to the grand mean matrix, which is the default comparison if no reference matrices are provided. Remove the hashtag from the second line to see the full structure of the resulting object. Particularly, you will notice that the first element, `cont_mean`, is a list of six matrices. These matrices show the actual impact of the difference in elements between the respective patch-level matrix and the reference matrix (here, the grand population mean matrix) on the population growth rate $\lambda$. After this, we see similar structure to the input `lefkoMat` object, including the stageframe and order of matrices.</p>
 

@@ -8941,35 +8941,41 @@ Rcpp::List f_projection3(int format, bool prebreeding = true, int start_age = NA
 //' required to build function-based MPMs if \code{modelsuite} is neither a
 //' \code{lefkoMod} object nor a \code{vrm_input} object.
 //' @param inda Can be a single value to use for individual covariate \code{a}
-//' in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-//' in historical matrices, or a vector of such values corresponding to each
-//' occasion in the dataset. Defaults to \code{NULL}. Only used in
-//' function-based MPMs.
+//' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+//' (in that order) in historical matrices, or a vector of such values
+//' corresponding to each occasion in the dataset. If matrices are created for
+//' exactly two occasions, then two values are treated as one value per occasion.
+//' Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param indb Can be a single value to use for individual covariate \code{b}
-//' in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-//' in historical matrices, or a vector of such values corresponding to each
-//' occasion in the dataset. Defaults to \code{NULL}. Only used in
-//' function-based MPMs.
+//' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+//' (in that order) in historical matrices, or a vector of such values
+//' corresponding to each occasion in the dataset. If matrices are created for
+//' exactly two occasions, then two values are treated as one value per occasion.
+//' Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param indc Can be a single value to use for individual covariate \code{c}
-//' in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-//' in historical matrices, or a vector of such values corresponding to each
-//' occasion in the dataset. Defaults to \code{NULL}. Only used in
-//' function-based MPMs.
+//' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+//' (in that order) in historical matrices, or a vector of such values
+//' corresponding to each occasion in the dataset. If matrices are created for
+//' exactly two occasions, then two values are treated as one value per occasion.
+//' Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param annua Can be a single value to use for annual covariate \code{a}
-//' in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-//' in historical matrices, or a vector of such values corresponding to each
-//' occasion in the dataset. Defaults to \code{NULL}. Only used in
-//' function-based MPMs.
+//' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+//' (in that order) in historical matrices, or a vector of such values
+//' corresponding to each occasion in the dataset. If matrices are created for
+//' exactly two occasions, then two values are treated as one value per occasion.
+//' Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param annub Can be a single value to use for annual covariate \code{b}
-//' in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-//' in historical matrices, or a vector of such values corresponding to each
-//' occasion in the dataset. Defaults to \code{NULL}. Only used in
-//' function-based MPMs.
+//' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+//' (in that order) in historical matrices, or a vector of such values
+//' corresponding to each occasion in the dataset. If matrices are created for
+//' exactly two occasions, then two values are treated as one value per occasion.
+//' Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param annuc Can be a single value to use for annual covariate \code{c}
-//' in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-//' in historical matrices, or a vector of such values corresponding to each
-//' occasion in the dataset. Defaults to \code{NULL}. Only used in
-//' function-based MPMs.
+//' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+//' (in that order) in historical matrices, or a vector of such values
+//' corresponding to each occasion in the dataset. If matrices are created for
+//' exactly two occasions, then two values are treated as one value per occasion.
+//' Defaults to \code{NULL}. Only used in used in function-based MPMs.
 //' @param dev_terms A numeric vector of 2 elements in the case of a Leslie MPM,
 //' and of 14 elements in all other cases. Consists of scalar additions to the
 //' y-intercepts of vital rate linear models used to estimate vital rates in
@@ -17942,7 +17948,7 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
     
     //Rcout << "projection3_single J" << endl;
     
-    StringVector allpops = unique(poporder);
+    StringVector allpops = clone(uniquepops); // Same order as in mean matrices
     arma::uvec popmatch(loysize, fill::zeros);
     arma::uvec yearmatch(loysize, fill::zeros);
     List meanmatyearlist(uniqueyears.length());
@@ -19216,7 +19222,7 @@ DataFrame slambda3(const List& mpm, int times = 10000, bool historical = false,
       }
       
       int pop_est {1};
-      StringVector allpops = unique(poporder);
+      StringVector allpops = clone(uniquepops); // Same order as in mean matrices
       arma::uvec popmatch(loysize, fill::zeros);
       arma::uvec yearmatch(loysize, fill::zeros);
       List meanmatyearlist(uniqueyears.length());
@@ -19547,7 +19553,7 @@ DataFrame slambda3(const List& mpm, int times = 10000, bool historical = false,
       }
       
       int pop_est {1};
-      StringVector allpops = unique(poporder);
+      StringVector allpops = clone(uniquepops); // Same order as in mean matrices
       arma::uvec popmatch(loysize, fill::zeros);
       arma::uvec yearmatch(loysize, fill::zeros);
       List meanmatyearlist(uniqueyears.length());
@@ -20014,6 +20020,9 @@ Rcpp::List stoch_senselas(const List& mpm, int times = 10000,
       }
     }
     
+    // Index of the year used in each time step
+    IntegerVector prophecy_years = match(theprophecy_allyears, uniqueyears) - 1;
+    
     arma::uvec armapopc = as<arma::uvec>(popc);
     arma::uvec armapoppatchc = as<arma::uvec>(poppatchc);
     arma::uvec armayear2c = as<arma::uvec>(year2c);
@@ -20101,26 +20110,31 @@ Rcpp::List stoch_senselas(const List& mpm, int times = 10000,
     arma::mat Rvecmat(trials, theclairvoyant, fill::zeros);
     
     for (int i= 0; i < allppcsnem; i++) { //  pop-patch loop
-      arma::uvec theprophecy (theprophecy_allyears.length(), fill::zeros);
+      arma::uvec theprophecy (theclairvoyant, fill::zeros);
       arma::uvec tnotb_patch = find(ppcindex == allppcs(i));
+      arma::ivec matrix_by_year (yl);
+      matrix_by_year.fill(-1);
       
-      for (int j = 0; j < yl; j++) { // Main index for used matrices
-        // Modify in case patches do not have same years
-        IntegerVector tnotb_years_IV = match(as<StringVector>(uniqueyears(j)), yearorder) - 1;
-        arma::uvec tnotb_years = as<arma::uvec>(wrap(tnotb_years_IV));
-        arma::uvec thenumbersofthebeast = intersect(tnotb_patch, tnotb_years);
-        
-        if (thenumbersofthebeast.n_elem > 0) {
-          IntegerVector prophetic_yearindices_IV = match(as<StringVector>(uniqueyears(j)), 
-              theprophecy_allyears) - 1;
-          arma::uvec prophetic_yearindices = as<arma::uvec>(wrap(prophetic_yearindices_IV));
-          
-          if (prophetic_yearindices.n_elem > 0) {
-            int replacement = thenumbersofthebeast(0);
-            theprophecy.elem(prophetic_yearindices).fill(replacement);
-          }
-        }
+      for (int j = 0; j < static_cast<int>(tnotb_patch.n_elem); j++) {
+        matrix_by_year(year2c(tnotb_patch(j))) = static_cast<int>(tnotb_patch(j));
       }
+      
+      // Matrix used in each time step. If the patch lacks a matrix for the chosen
+      // year, then one of its other matrices is chosen instead.
+      for (int j = 0; j < theclairvoyant; j++) {
+        int chosen_matrix = matrix_by_year(prophecy_years(j));
+        if (chosen_matrix < 0) {
+          chosen_matrix = static_cast<int>(tnotb_patch(static_cast<int>(R::runif(0.0,
+            1.0) * static_cast<double>(tnotb_patch.n_elem))));
+        }
+        theprophecy(j) = static_cast<unsigned int>(chosen_matrix);
+      }
+      
+      // Sums across time steps start from zero in each pop-patch
+      sens_base.zeros();
+      sens_base_ah.zeros();
+      sens_base_sp.zeros();
+      sens_base_ah_sp.zeros();
       yearspulled.row(i) = theprophecy.t();
       
       // Stable stage and rep value vectors, ahistorical versions of hMPMs
@@ -20318,22 +20332,10 @@ Rcpp::List stoch_senselas(const List& mpm, int times = 10000,
     }
     
     int pop_est {1};
-    StringVector allpops = unique(poporder);
+    StringVector allpops = clone(uniquepops); // Same order as in mean matrices
     arma::uvec popmatch(loysize, fill::zeros);
     arma::uvec yearmatch(loysize, fill::zeros);
     List meanmatyearlist(yl);
-    
-    IntegerVector tnotb_all = seq(0, (yl - 1));
-    arma::uvec theprophecy (theprophecy_allyears.length(), fill::zeros);
-    
-    for (int j = 0; j < yl; j++) { // Main index marking matrices to use
-      IntegerVector prophetic_yearindices_IV = match(as<StringVector>(uniqueyears(j)), 
-          theprophecy_allyears) - 1;
-      arma::uvec prophetic_yearindices = as<arma::uvec>(wrap(prophetic_yearindices_IV));
-      if (prophetic_yearindices.n_elem > 0) {
-        theprophecy.elem(prophetic_yearindices).fill(j);
-      }
-    }
     
     if (allppcsnem > 1) { // Checks for pop-mean matrices, only if >1 pop-patches
       pop_est = trials - allppcsnem;
@@ -20347,6 +20349,32 @@ Rcpp::List stoch_senselas(const List& mpm, int times = 10000,
           }
         }
         arma::uvec neededmatspop = find(popmatch == 1);
+        
+        // Mean matrix used in each time step. If the population lacks matrices for
+        // the chosen year, then one of its other years is chosen instead.
+        arma::uvec theprophecy (theclairvoyant, fill::zeros);
+        for (int j = 0; j < theclairvoyant; j++) {
+          int chosen_year = prophecy_years(j);
+          bool year_found {false};
+          for (int k = 0; k < static_cast<int>(neededmatspop.n_elem); k++) {
+            if (year2c(neededmatspop(k)) == chosen_year) {
+              year_found = true;
+              break;
+            }
+          }
+          if (!year_found) {
+            int chosen_matrix = static_cast<int>(R::runif(0.0, 1.0) *
+              static_cast<double>(neededmatspop.n_elem));
+            chosen_year = year2c(neededmatspop(chosen_matrix));
+          }
+          theprophecy(j) = static_cast<unsigned int>(chosen_year);
+        }
+        
+        // Sums across time steps start from zero in each population
+        pop_sens_base.zeros();
+        pop_sens_base_ah.zeros();
+        pop_sens_base_sp.zeros();
+        pop_sens_base_ah_sp.zeros();
         
         for (int j = 0; j < yl; j++) { // Checks each year, develops patch mean matrix
           for (int k = 0; k < loysize; k++) { // Vector of matrices for current year
@@ -20510,7 +20538,7 @@ Rcpp::List stoch_senselas(const List& mpm, int times = 10000,
               
               if (lMat_matrix_class_input && sparse == 0) {
                 csah_num = vprojection_ah * wtah_tpose;
-                csah_den = (Rvecmat(i, j) * vtah_tpose * wprojection_ah);
+                csah_den = (Rvecmat((allppcsnem + i), j) * vtah_tpose * wprojection_ah);
                 
                 double cdah_double = csah_den(0,0);
                 double downward_spiral = (cdah_double * static_cast<double>(theclairvoyant));
@@ -20526,7 +20554,7 @@ Rcpp::List stoch_senselas(const List& mpm, int times = 10000,
                 
               } else {
                 csah_num_sp = vprojection_ah * wtah_tpose;
-                csah_den_sp = (Rvecmat(i, j) * vtah_tpose * wprojection_ah);
+                csah_den_sp = (Rvecmat((allppcsnem + i), j) * vtah_tpose * wprojection_ah);
                 
                 double cdah_double = csah_den_sp(0,0);
                 double downward_spiral = (cdah_double * static_cast<double>(theclairvoyant));

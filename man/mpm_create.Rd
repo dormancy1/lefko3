@@ -245,40 +245,46 @@ required to build function-based MPMs if \code{modelsuite} is neither a
 \code{lefkoMod} object nor a \code{vrm_input} object.}
 
 \item{inda}{Can be a single value to use for individual covariate \code{a}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-in historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}. Only used in
-function-based MPMs.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}. Only used in function-based MPMs.}
 
 \item{indb}{Can be a single value to use for individual covariate \code{b}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-in historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}. Only used in
-function-based MPMs.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}. Only used in function-based MPMs.}
 
 \item{indc}{Can be a single value to use for individual covariate \code{c}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-in historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}. Only used in
-function-based MPMs.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}. Only used in function-based MPMs.}
 
 \item{annua}{Can be a single value to use for annual covariate \code{a}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-in historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}. Only used in
-function-based MPMs.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}. Only used in function-based MPMs.}
 
 \item{annub}{Can be a single value to use for annual covariate \code{b}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-in historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}. Only used in
-function-based MPMs.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}. Only used in function-based MPMs.}
 
 \item{annuc}{Can be a single value to use for annual covariate \code{c}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1
-in historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}. Only used in
-function-based MPMs.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}. Only used in used in function-based MPMs.}
 
 \item{dev_terms}{A numeric vector of 2 elements in the case of a Leslie MPM,
 and of 14 elements in all other cases. Consists of scalar additions to the

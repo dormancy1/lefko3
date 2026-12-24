@@ -619,39 +619,21 @@ namespace LefkoMats {
     pop_num = pop_num + 1;
     poppatchc = poppatchc + 1;
     
-    poporderlong(0) = pops(0);
-    poporderlong_num(0) = pop_num(0);
-    patchorderlong(0) = patches(0);
-    annmatriceslong(0) = 1;
-    meanassign(0) = 1;
-    
     int counter {0};
     
     StringVector uniquepops_str(numofpops);
-    uniquepops_str(0) = pops(0);
-    int popcounter {0};
     
-    // Needed matrix number and order determination
-    if (loydim > 1) {
-      for (int i = 1; i < loydim; i++) {
-        if (poppatchc(i) != poppatchc(i-1)) {
-          counter++;
-          poporderlong(counter) = pops(i);
-          poporderlong_num(counter) = pop_num(i);
-          patchorderlong(counter) = patches(i);
-          annmatriceslong(counter) = 1;
-          meanassign(i) = meanassign(i-1) + 1;
-          
-          if (pop_num(i) != pop_num(i-1)) {
-            popcounter += 1;
-            uniquepops_str(popcounter) = pops(i);
-          }
-          
-        } else {
-          annmatriceslong(counter) = annmatriceslong(counter) + 1;
-          meanassign(i) = meanassign(i-1);
-        }
-      }
+    // Needed matrix number and order determination. Mean matrices are held in the
+    // order given by poppatchc and popc, so labels must follow the same order.
+    for (int i = 0; i < loydim; i++) {
+      int current_patch = static_cast<int>(poppatchc(i)) - 1;
+      
+      poporderlong(current_patch) = pops(i);
+      poporderlong_num(current_patch) = pop_num(i);
+      patchorderlong(current_patch) = patches(i);
+      annmatriceslong(current_patch) = annmatriceslong(current_patch) + 1;
+      meanassign(i) = poppatchc(i);
+      uniquepops_str(static_cast<int>(pop_num(i)) - 1) = pops(i);
     }
     
     arma::uvec toestimate = find(poporderlong_num);
@@ -966,39 +948,20 @@ namespace LefkoMats {
     pop_num = pop_num + 1;
     poppatchc = poppatchc + 1;
     
-    poporderlong(0) = pops(0);
-    poporderlong_num(0) = pop_num(0);
-    patchorderlong(0) = patches(0);
-    annmatriceslong(0) = 1;
-    meanassign(0) = 1;
-    
-    int counter {0};
-    
     StringVector uniquepops_str(numofpops);
-    uniquepops_str(0) = pops(0);
-    int popcounter {0};
     
-    // Needed matrix number and order determination
-    if (loydim > 1) {
-      for (int i = 1; i < loydim; i++) {
-        if (poppatchc(i) != poppatchc(i-1)) {
-          counter++;
-          poporderlong(counter) = pops(i);
-          poporderlong_num(counter) = pop_num(i);
-          patchorderlong(counter) = patches(i);
-          annmatriceslong(counter) = 1;
-          meanassign(i) = meanassign(i-1) + 1;
-          
-          if (pop_num(i) != pop_num(i-1)) {
-            popcounter += 1;
-            uniquepops_str(popcounter) = pops(i);
-          }
-          
-        } else {
-          annmatriceslong(counter) = annmatriceslong(counter) + 1;
-          meanassign(i) = meanassign(i-1);
-        }
-      }
+    // Needed matrix number and order determination. Mean matrices are held in the
+    // order given by poppatchc and popc, so labels must follow the same order.
+    for (int i = 0; i < loydim; i++) {
+      int current_patch = static_cast<int>(poppatchc(i)) - 1;
+      
+      poporderlong(current_patch) = pops(i);
+      poporderlong_num(current_patch) = pop_num(i);
+      patchorderlong(current_patch) = patches(i);
+      annmatriceslong(current_patch) = annmatriceslong(current_patch) + 1;
+      meanassign(i) = poppatchc(i);
+      uniquepops_str(static_cast<int>(pop_num(i)) - 1) = pops(i);
+    
     }
     
     arma::uvec toestimate = find(poporderlong_num);

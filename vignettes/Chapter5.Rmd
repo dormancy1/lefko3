@@ -595,7 +595,7 @@ cypmodels2_boot <- modelsearch(cypboot, historical = FALSE, approach = "mixed",
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
-#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without the individual identity term.
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -679,7 +679,7 @@ cypmodels3_boot <- modelsearch(cypboot, historical = TRUE, approach = "mixed",
 #> 
 #> Global model of survival probability developed. Proceeding with model dredge...
 #> 
-#> Best-fit survival model has an implausibly large individual identity variance. Refitting without that term.
+#> Best-fit survival model has an implausibly large individual identity variance. Refitting without the individual identity term.
 #> 
 #> Developing global model of survival probability...
 #> 
@@ -817,15 +817,15 @@ which(tm2sens$ah_sensmats[[1]] ==
 
 # The highest stochastic sensitivity value:
 max(tm2sens_s$ah_sensmats[[1]][which(tmeans2r$A[[1]] > 0)])
-#> [1] 0.1774331
+#> [1] 0.2074352
 # This value is associated with element:
 which(tm2sens_s$ah_sensmats[[1]] == 
   max(tm2sens_s$ah_sensmats[[1]][which(tmeans2r$A[[1]] > 0)]))
-#> [1] 1674
+#> [1] 378
 ```
   
-  <p style="text-indent: 20px">The highest sensitivity value in the deterministic case appears to be associated with the transition from 1-sprouted non-flowering adult to the largest flowering adult (element 378, in the 7th column and 54th row), and the highest value in the stochastic case is the transition from 1-sprouted flowering adult to the largest flowering adult (element 1674, in the 31st column and 54th row). Inspecting each sensitivity matrix also shows that transitions near that element in both matrices are also associated with rather high sensitivities.</p>
-
+  <p style="text-indent: 20px">The highest sensitivity value in both the deterministic and the stochastic cases is associated with the transition from 1-sprouted non-flowering adult to the largest flowering adult (element 378, in the 7th column and 54th row). Inspecting each sensitivity matrix also shows that transitions near that element are associated with rather high sensitivities.</p>
+  
   <p style="text-indent: 20px">Now let's compare with the historical case. We will compare both the full historical sensitivity matrices, and also look at the historically-corrected deterministic sensitivities. Note that we need to convert to standard matrix format to get the correct element numbers, since the input matrices are in sparse format. We will also use a small number of time steps for the historical sensitivity analysis to make the time required more manageable.</p>
 
 ``` r
@@ -843,14 +843,14 @@ which(as.matrix(tm3sens$h_sensmats[[1]]) ==
 #> [1] 962658 962766 962874 963414 963792 963846 964710 964872
 # The highest stochastic sensitivity value:
 max(as.matrix(tm3sens_s$h_sensmats[[1]])[which(as.matrix(tmeans3r$A[[1]]) > 0)])
-#> [1] 0.04159657
+#> [1] 0.05145361
 # This value is associated with element:
 which(as.matrix(tm3sens_s$h_sensmats[[1]]) == 
   max(as.matrix(tm3sens_s$h_sensmats[[1]])[which(as.matrix(tmeans3r$A[[1]]) > 0)]))
-#>  [1] 962604 962658 962712 962766 962820 962874 962928 962982 963036 963090 963144 963198 963252 963306
-#> [15] 963360 963414 963468 963522 963576 963630 963684 963738 963792 963846 963900 963954 964008 964062
-#> [29] 964116 964170 964224 964278 964332 964386 964440 964494 964548 964602 964656 964710 964764 964818
-#> [43] 964872 964926 964980 965034 965088 965142 965196
+#>  [1] 962604 962658 962712 962766 962820 962874 962928 962982 963036 963090 963144 963198 963252
+#> [14] 963306 963360 963414 963468 963522 963576 963630 963684 963738 963792 963846 963900 963954
+#> [27] 964008 964062 964116 964170 964224 964278 964332 964386 964440 964494 964548 964602 964656
+#> [40] 964710 964764 964818 964872 964926 964980 965034 965088 965142 965196
 
 # The highest deterministic sensitivity value (historically-corrected):
 max(as.matrix(tm3sens$ah_sensmats[[1]])[which(as.matrix(tmeans2r$A[[1]]) > 0)])
@@ -861,14 +861,14 @@ which(as.matrix(tm3sens$ah_sensmats[[1]]) ==
 #> [1] 378
 # The highest stochastic sensitivity value (historically-corrected):
 max(as.matrix(tm3sens_s$ah_sensmats[[1]])[which(as.matrix(tmeans2r$A[[1]]) > 0)])
-#> [1] 0.1780663
+#> [1] 0.2084732
 # This value is associated with element:
 which(as.matrix(tm3sens_s$ah_sensmats[[1]]) ==
   max(as.matrix(tm3sens_s$ah_sensmats[[1]])[which(as.matrix(tmeans2r$A[[1]]) > 0)]))
-#> [1] 1674
+#> [1] 378
 ```
   
-  <p style="text-indent: 20px">Deterministic sensitivity analysis supported transitions from small non-flowering stages to larger flowering stages. The historically corrected results repeat the results of the ahistorical analysis in this case, though that is not guaranteed in other cases.</p>
+  <p style="text-indent: 20px">Both deterministic and stochastic sensitivity analyses supported transitions from small non-flowering stages to larger flowering stages. The historically corrected results repeat the results of the ahistorical analysis in this case, though that is not guaranteed in other cases.</p>
   
   <p style="text-indent: 20px">Let's now assess the elasticity of $\lambda$ to matrix elements, comparing the ahistorical to the historically-corrected case in both deterministic and stochastic analyses.</p>
 

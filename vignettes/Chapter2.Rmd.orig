@@ -468,7 +468,7 @@ legend("topleft", c("det ahistorical", "det historical", "sto ahistorical",
   pt.bg = c("black", "orangered", "grey", "darkred"), bty = "n")
 ```
   
-  <p style="text-indent: 20px">Historical analyses generally find that population growth rate is less elastic in response to seedlings and more elastic to tiny adults than in ahistorical analyses. Stochastic and deterministic population growth rates are barely elastic in response to dormant seeds and seedlings. Note the dramatic impact of environmental stochasticity and individual history combined on the impact of tiny adults.</p>
+  <p style="text-indent: 20px">Historical analyses generally find that population growth rate is less elastic in response to seedlings and more elastic to tiny adults than in ahistorical analyses. Stochastic and deterministic population growth rates are barely elastic in response to dormant seeds and seedlings. Environmental stochasticity has little influence on these patterns, although it slightly strengthens the elasticity of population growth rate in response to tiny adults, particularly in the historical analysis.</p>
   
   <p style="text-indent: 20px">Let's now look at the elasticities of different kinds of transitions. We will use the `summary()` function, which outputs data frames summarizing elasticity sums by the kind of transition. First, we will compare ahistorical against historically-corrected transitions.</p>
 ```{r Ch2.37, fig.cap = "Figure 2.6. Ahistorical vs. historically-corrected deterministic and stochastic elasticity to transitions"}
@@ -490,7 +490,7 @@ legend("topright", c("det ahistorical", "det historical", "sto ahistorical",
   pt.bg = c("black", "orangered", "grey", "darkred"), bty = "n")
 ```
   
-  <p style="text-indent: 20px">We see similar patterns across types of elasticity analysis. Particularly, population growth rate is most elastic in response to changes in stasis transitions, and least elastic to changes in fecundity. Environmental stochasticity appears to exacerbate these differences.</p>
+  <p style="text-indent: 20px">We see similar patterns across types of elasticity analysis. Particularly, population growth rate is most elastic in response to changes in stasis transitions, and least elastic to changes in fecundity. Deterministic and stochastic analyses yield very similar results, while history has a stronger influence, slightly increasing the importance of stasis and decreasing the importance of growth and fecundity.</p>
   
   <p style="text-indent: 20px">Package `lefko3` also includes functions to conduct many other analyses, including deterministic and stochastic life table response experiments, and general projection including quasi-extinction analysis and density dependent analysis. Users wishing to conduct these analyses should see our free e-manual called <a href = "https://revolutionarydemography-lefko3gentle.share.connect.posit.cloud/">*lefko3: a gentle introduction*</a>, as well as through the resources found on the <a href = "http://www.revolutionarydemography.com/projects.html">**{r}evolutionary demography**</a> website.</p>
   

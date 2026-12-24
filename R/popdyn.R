@@ -2451,6 +2451,48 @@ repvalue3.list <- function(mats, stochastic = FALSE, times = 10000,
   return(v_list)
 }
 
+#' Create Labels for Population-Patch Results
+#' 
+#' Function \code{.poppatch_labels()} creates the labels data frame for functions
+#' returning one result per population-patch combination. Results are created in
+#' compiled code in the order of sorted population-patch combinations, followed by
+#' sorted populations if results for population means are included. The order is
+#' the same as in \code{\link{lmean}()}.
+#' 
+#' @name .poppatch_labels
+#' 
+#' @param labels The \code{labels} element of a \code{lefkoMat} object.
+#' @param pop_means A logical value indicating whether results also include
+#' population means, which are given as patch \code{0}. These only exist if there
+#' is more than one population-patch combination.
+#' 
+#' @return A data frame with variables \code{pop} and \code{patch}.
+#' 
+#' @keywords internal
+#' @noRd
+.poppatch_labels <- function(labels, pop_means = FALSE) {
+  concat <- paste(labels$pop, labels$patch)
+  
+  # The radix method sorts as in the C locale, matching the compiled code
+  new_labels <- labels[match(sort(unique(concat), method = "radix"), concat),
+    c("pop", "patch")]
+  
+  if (pop_means & nrow(new_labels) > 1) {
+    pops <- as.character(new_labels$pop)
+    pop_rows <- new_labels[match(sort(unique(pops), method = "radix"), pops), ]
+    
+    if (!is.numeric(new_labels$patch)) {
+      new_labels$patch <- as.character(new_labels$patch)
+      pop_rows$patch <- "0"
+    } else pop_rows$patch <- 0
+    
+    new_labels <- rbind.data.frame(new_labels, pop_rows)
+  }
+  rownames(new_labels) <- NULL
+  
+  return(new_labels)
+}
+
 #' Estimate Sensitivity of Population Growth Rate to Matrix Elements
 #' 
 #' \code{sensitivity3()} is a generic function that returns the sensitivity of
@@ -2745,16 +2787,7 @@ sensitivity3.lefkoMat <- function(mats, stochastic = FALSE, times = 10000,
         style = 1, sparsemethod, lefkoProj = TRUE)
     }
     
-    old_labels <- mats$labels
-    old_labels$concat <- paste(old_labels$pop, old_labels$patch)
-    labs_unique <- unique(old_labels$concat)
-    lab_indices <- apply(as.matrix(labs_unique), 1, function(X) {
-      found_guys <- which(old_labels$concat == X)
-      min_guy <- min(found_guys)
-      
-      return(min_guy)
-    })
-    new_labels <- mats$labels[lab_indices, c(1, 2)]
+    new_labels <- .poppatch_labels(mats$labels, pop_means = TRUE)
     
     if (!all(is.na(mats$hstages))) {
       output <- list(h_sensmats = returned_cubes[[1]],
@@ -3856,16 +3889,7 @@ elasticity3.lefkoMat <- function(mats, stochastic = FALSE, times = 10000,
         style = 2, sparsemethod, lefkoProj = TRUE) 
     }
     
-    old_labels <- mats$labels
-    old_labels$concat <- paste(old_labels$pop, old_labels$patch)
-    labs_unique <- unique(old_labels$concat)
-    lab_indices <- apply(as.matrix(labs_unique), 1, function(X) {
-      found_guys <- which(old_labels$concat == X)
-      min_guy <- min(found_guys)
-      
-      return(min_guy)
-    })
-    new_labels <- mats$labels[lab_indices, c(1, 2)]
+    new_labels <- .poppatch_labels(mats$labels, pop_means = TRUE)
     
     if (!all(is.na(mats$hstages))) {
       output <- list(h_elasmats = returned_cubes[[1]],
@@ -4976,8 +5000,7 @@ ltre3 <- function(mats, refmats = NA, ref = NA, stochastic = FALSE,
       }
     }
     
-    alabels <- mats$labels[,c("pop", "patch")]
-    alabels <- unique(alabels)
+    alabels <- .poppatch_labels(mats$labels)
     
     baldrick$ahstages <- mats$ahstages
     baldrick$agestages <- mats$agestages

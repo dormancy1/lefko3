@@ -92,6 +92,22 @@
 * Objects created with vrm_import() using interactions = TRUE and zi = FALSE no
   longer lead to errors.
   
+* Function historicalize3() now keeps individuals in order of first appearance in
+  the dataset, so that results are repeatable across sessions.
+  
+* Function historicalize3() no longer keeps some rows with a censored occasion t-1
+  when other individuals lack data in some occasions.
+  
+* Corrected the order of paired individual and annual covariate values given in
+  the documentation of MPM creation functions (time t-1, followed by time t).
+  
+* Stochastic sensitivity3() and elasticity3() now include labels for population
+  mean matrices.
+   
+* Stochastic sensitivity3() and elasticity3() now use all annual matrices in
+  lefkoMat objects. Previously, the first matrix was used in nearly all time
+  steps, and results were summed across patches.
+  
 # lefko3 6.7.4 (2026-11-26)
 
 ## USER VISIBLE CHANGES

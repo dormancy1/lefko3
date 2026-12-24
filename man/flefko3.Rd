@@ -220,34 +220,45 @@ create a skeleton \code{paramnames} object, which can then be edited. Only
 required if \code{modelsuite} is not supplied.}
 
 \item{inda}{Can be a single value to use for individual covariate \code{a}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1 in
-historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}.}
-
-\item{indb}{Can be a single value to use for individual covariate \code{b}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1 in
-historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}.
+#' @param indb Can be a single value to use for individual covariate \code{b}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}.}
 
 \item{indc}{Can be a single value to use for individual covariate \code{c}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1 in
-historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}.}
 
 \item{annua}{Can be a single value to use for annual covariate \code{a}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1 in
-historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}.}
 
 \item{annub}{Can be a single value to use for annual covariate \code{b}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1 in
-historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}.}
 
 \item{annuc}{Can be a single value to use for annual covariate \code{c}
-in all matrices, a pair of values to use for times \emph{t} and \emph{t}-1 in
-historical matrices, or a vector of such values corresponding to each
-occasion in the dataset. Defaults to \code{NULL}.}
+in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
+(in that order) in historical matrices, or a vector of such values
+corresponding to each occasion in the dataset. If matrices are created for
+exactly two occasions, then two values are treated as one value per occasion.
+Defaults to \code{NULL}.}
 
 \item{surv_dev}{A numeric value to be added to the y-intercept in the linear
 model for survival probability. Defaults to \code{0}.}

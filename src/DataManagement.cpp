@@ -3038,7 +3038,10 @@ Rcpp::List jpf(const DataFrame& data, const DataFrame& stageframe, int popidcol,
     }
   }
   
-  Rcpp::StringVector allindivs = unique(individx);
+  // Individuals are kept in order of first appearance, since the order produced
+  // by Rcpp's unique() function varies among sessions
+  Rcpp::LogicalVector individ_repeated = duplicated(individx);
+  Rcpp::StringVector allindivs = individx[!individ_repeated];
   noindivs = static_cast<int>(allindivs.size()); // Total no individuals
   
   Rcpp::IntegerVector year3x;
@@ -3629,7 +3632,10 @@ Rcpp::List jpf(const DataFrame& data, const DataFrame& stageframe, int popidcol,
   censor1.fill(crazycensor);
   
   // Variables to check whether censor has been checked and set at each step
-  arma::uvec indivnum (ndflength, fill::zeros);
+  arma::uvec indivnum (ndflength, fill::zeros); // Individual in each row of new dataset
+  for (int i = 0; i < ndflength; i++) {
+    indivnum(i) = static_cast<unsigned int>(i / noyears);
+  }
   arma::uvec censor2check (ndflength, fill::zeros);
   
   // Derived variables requiring extra looping or other control parameters
@@ -3693,7 +3699,6 @@ Rcpp::List jpf(const DataFrame& data, const DataFrame& stageframe, int popidcol,
     for (int k = 0; k < noindivs; k++) {
       if (individx[i] == allindivs[k]) {
         currentindiv = k;
-        indivnum[i] = k;
       }
     }
     
@@ -4643,17 +4648,17 @@ Rcpp::List jpf(const DataFrame& data, const DataFrame& stageframe, int popidcol,
             
             if (nextvec.n_elem > 0) {
               if (censbool) {
-                censor1(nextvec(0)) = 0.0;
+                censor1(indivindices(nextvec(0))) = 0.0;
               } else {
-                censor1(nextvec(0)) = censorkeep;
+                censor1(indivindices(nextvec(0))) = censorkeep;
               }
             }
             
             if (priorvec.n_elem > 0) {
               if (censbool) {
-                censor3(priorvec(0)) = 0.0;
+                censor3(indivindices(priorvec(0))) = 0.0;
               } else {
-                censor3(priorvec(0)) = censorkeep;
+                censor3(indivindices(priorvec(0))) = censorkeep;
               }
             } // priorvec if statement
           } // currenttracking if statement
