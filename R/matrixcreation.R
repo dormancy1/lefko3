@@ -146,7 +146,7 @@
 #' corresponding to each occasion in the dataset. If matrices are created for
 #' exactly two occasions, then two values are treated as one value per occasion.
 #' Defaults to \code{NULL}.
-#' #' @param indb Can be a single value to use for individual covariate \code{b}
+#' @param indb Can be a single value to use for individual covariate \code{b}
 #' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 #' (in that order) in historical matrices, or a vector of such values
 #' corresponding to each occasion in the dataset. If matrices are created for
