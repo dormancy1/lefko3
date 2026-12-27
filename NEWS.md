@@ -20,6 +20,9 @@
   eliminating data subsets and realigning the saved workspace to the global
   workspace.
   
+* Stage group coefficients in vrm_input objects are now used in function-based
+  MPMs.
+  
 * Unit tests added for dominant functions of lefko3.
 
 ## USER VISIBLE CHANGES
@@ -33,6 +36,21 @@
 * Function modelsearch() now refits without individual identity when the
   best-fit mixed model fails to fit.
   
+* Stochastic sensitivity3() and elasticity3() now include labels for population
+  mean matrices.
+   
+* Function projection3() now yields an error if a stage in argument start_frame
+  does not occur in the MPM.
+  
+* Function-based MPMs now match fixed levels of year, patch, stage group, and
+  categorical individual covariates by exact name. Previously, levels whose names
+  occur within other coefficient names (such as patch 1 within patch 10, or group
+  1 within group1) could be given the wrong coefficients.
+  
+* Arguments year, pop, and patch in MPM creation functions are now matched by exact
+  name, and names including the letters "all" no longer select all patches or
+  populations.
+
 * Vignette updates.
   
 ## BUG FIXES
@@ -40,9 +58,6 @@
 * Function projection3() now matches the stages in argument start_frame by exact
   name. Previously, stages whose names occur within other stage names (such as
   Lg within XLg) were assigned to the wrong rows, and individuals were lost.
-  
-* Function projection3() now yields an error if a stage in argument start_frame
-  does not occur in the MPM.
   
 * Start vector now resets in stochastic runs of f_projection3() when sparse
   matrices are used.
@@ -64,20 +79,12 @@
   
 * Corrected inappropriate fecundity estimation in fleslie() under zero-inflation.
   
-* Function-based MPMs now match fixed levels of year, patch, stage group, and
-  categorical individual covariates by exact name. Previously, levels whose names
-  occur within other coefficient names (such as patch 1 within patch 10, or group
-  1 within group1) could be given the wrong coefficients.
-  
 * Function append_lP() now matches populations and patches by exact name, and no
   longer drops, misnumbers, or misaligns projections when the two inputs cover
   different patches.
 
 * Stage group coefficients are now assigned correctly in function-based MPMs and
   projections when stage groups are not numbered consecutively from 0.
-  
-* Stage group coefficients in vrm_input objects are now used in function-based
-  MPMs.
   
 * Vital rate models in vrm_input objects are now treated as zero-inflated if any
   coefficient in the binomial model is not zero, including the y-intercept,
@@ -101,12 +108,15 @@
 * Corrected the order of paired individual and annual covariate values given in
   the documentation of MPM creation functions (time t-1, followed by time t).
   
-* Stochastic sensitivity3() and elasticity3() now include labels for population
-  mean matrices.
-   
 * Stochastic sensitivity3() and elasticity3() now use all annual matrices in
   lefkoMat objects. Previously, the first matrix was used in nearly all time
   steps, and results were summed across patches.
+  
+* Function-based MPMs created for only some years or patches, using arguments year
+  or patch, now use the coefficients of those years and patches. Previously, the
+  first years and patches in the models were used instead, although matrices were
+  labelled as requested. MPMs created with year = "all" and patch = "all" were
+  correct.
   
 # lefko3 6.7.4 (2026-11-26)
 

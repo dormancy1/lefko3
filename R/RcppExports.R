@@ -2230,6 +2230,37 @@ NULL
 #' @noRd
 NULL
 
+#' Find Indices of Chosen Years or Patches Within All Years or Patches
+#' 
+#' @name main_indices
+#' 
+#' @param chosen The names of the chosen years or patches.
+#' @param all_names The names of all years or patches in the dataset or model.
+#' 
+#' @return A vector of C++ indices. Names not found are given index 0, which
+#' occurs only if years or patches are not used.
+#' 
+#' @keywords internal
+#' @noRd
+NULL
+
+#' Expand Covariate Values Given for Chosen Years to All Years
+#' 
+#' @name expand_years
+#' 
+#' @param values The covariate values.
+#' @param year_indices The C++ indices of chosen years within all years.
+#' @param all_years The number of years in the dataset or model.
+#' @param filler A vector with one value, to use for years not chosen.
+#' 
+#' @return If \code{values} is as long as \code{year_indices} but not as long as
+#' \code{all_years}, then a vector with one value per year. Otherwise,
+#' \code{values} is returned.
+#' 
+#' @keywords internal
+#' @noRd
+NULL
+
 #' Core Time-based Density-Dependent Population Matrix Projection Function
 #' 
 #' Function \code{proj3dens()} runs density-dependent matrix projections.

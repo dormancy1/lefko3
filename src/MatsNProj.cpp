@@ -8788,6 +8788,64 @@ Rcpp::List f_projection3(int format, bool prebreeding = true, int start_age = NA
   return final_output;
 }
 
+//' Find Indices of Chosen Years or Patches Within All Years or Patches
+//' 
+//' @name main_indices
+//' 
+//' @param chosen The names of the chosen years or patches.
+//' @param all_names The names of all years or patches in the dataset or model.
+//' 
+//' @return A vector of C++ indices. Names not found are given index 0, which
+//' occurs only if years or patches are not used.
+//' 
+//' @keywords internal
+//' @noRd
+inline IntegerVector main_indices(const StringVector& chosen,
+  const StringVector& all_names) {
+  
+  IntegerVector indices (chosen.length());
+  
+  for (int i = 0; i < static_cast<int>(chosen.length()); i++) {
+    for (int j = 0; j < static_cast<int>(all_names.length()); j++) {
+      if (chosen(i) == all_names(j)) {
+        indices(i) = j;
+        break;
+      }
+    }
+  }
+  return indices;
+}
+
+//' Expand Covariate Values Given for Chosen Years to All Years
+//' 
+//' @name expand_years
+//' 
+//' @param values The covariate values.
+//' @param year_indices The C++ indices of chosen years within all years.
+//' @param all_years The number of years in the dataset or model.
+//' @param filler A vector with one value, to use for years not chosen.
+//' 
+//' @return If \code{values} is as long as \code{year_indices} but not as long as
+//' \code{all_years}, then a vector with one value per year. Otherwise,
+//' \code{values} is returned.
+//' 
+//' @keywords internal
+//' @noRd
+template <typename T>
+inline T expand_years(const T& values, const IntegerVector& year_indices,
+  const int all_years, const T& filler) {
+  
+  const int chosen_years = static_cast<int>(year_indices.length());
+  if (static_cast<int>(values.length()) != chosen_years || chosen_years == all_years) {
+    return values;
+  }
+  
+  T all_values (all_years);
+  for (int i = 0; i < all_years; i++) all_values(i) = filler(0);
+  for (int i = 0; i < chosen_years; i++) all_values(year_indices(i)) = values(i);
+  return all_values;
+}
+
 //' General Matrix Projection Model and Bootstrapped MPM Creation
 //' 
 //' Function \code{mpm_create()} is the core workhorse function that creates
@@ -11453,7 +11511,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       throw Rcpp::exception("Please input name of variable coding for time t.", false);
     }
     
-    if (stringcompare_simple(String(year_input(0)), "all", false)) {
+    if (stringcompare_hard(String(year_input(0)), "all")) {
       if (raw) {
         int no_mainyears = static_cast<int>(mainyears_.length());
         int hist_adj {0};
@@ -11473,7 +11531,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       for (int i = 0; i < year_input.length(); i++) {
         int matches {0};
         for (int j = 0; j < mainyears_.length(); j++) {
-          if (stringcompare_simple(String(year_input(i)), String(mainyears_(j)), false)) matches++;
+          if (stringcompare_hard(String(year_input(i)), String(mainyears_(j)))) matches++;
         }
         if (matches == 0) throw Rcpp::exception("Year value not found in data.", false);
       }
@@ -11548,14 +11606,14 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
     
     if (StringVector::is_na(pop_input(0))) pop_input(0) = "all";
     
-    if (stringcompare_simple(String(pop_input(0)), "all", false)) {
+    if (stringcompare_hard(String(pop_input(0)), "all")) {
       pop_ = mainpops_;
       
     } else {
       for (int i = 0; i < pop_input.length(); i++) {
         int matches {0};
         for (int j = 0; j < mainpops_.length(); j++) {
-          if (stringcompare_simple(String(pop_input(i)), String(mainpops_(j)), false)) matches++;
+          if (stringcompare_hard(String(pop_input(i)), String(mainpops_(j)))) matches++;
         }
         if (matches == 0) {
           throw Rcpp::exception("Population identity value not found in data.", false);
@@ -11614,7 +11672,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
     
     if (StringVector::is_na(patch_input(0))) patch_input(0) = "all";
     
-    if (stringcompare_simple(String(patch_input(0)), "all", false)) {
+    if (stringcompare_hard(String(patch_input(0)), "all")) {
       // If no patch variable could be identified (e.g. patch is "none" in the
       // modelsuite's paramnames), mainpatches_ holds only NA. Leave patch_
       // empty so the list of years falls back to the default patch "1", as
@@ -11627,7 +11685,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       for (int i = 0; i < patch_input.length(); i++) {
         int matches {0};
         for (int j = 0; j < mainpatches_.length(); j++) {
-          if (stringcompare_simple(String(patch_input(i)), String(mainpatches_(j)), false)) matches++;
+          if (stringcompare_hard(String(patch_input(i)), String(mainpatches_(j)))) matches++;
         }
         if (matches == 0) {
           throw Rcpp::exception("Patch identity value not found in data.", false);
@@ -11650,6 +11708,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
   IntegerVector poporder_;
   IntegerVector patchorder_;
   IntegerVector yearorder_;
+  IntegerVector year_indices; // Indices of chosen years within all years
   
   bool loy_pop_used {false};
   bool loy_patch_used {false};
@@ -11705,6 +11764,11 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
     IntegerVector patchorder (loy_length);
     IntegerVector yearorder (loy_length);
     
+    // Vital rate model coefficients are given for all patches and years, and so
+    // must be indexed within all patches and years, not only the chosen ones
+    IntegerVector patch_indices = main_indices(patch_new, mainpatches_);
+    year_indices = main_indices(year_new, mainyears_);
+    
     for (int i = 0; i < no_pops; i++) {
       for (int j = 0; j < no_patches; j++) {
         for (int k = 0; k < no_years; k++) {
@@ -11713,8 +11777,8 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
           loy_year2((i * no_patches * no_years) + (j * no_years) + k) = year_new(k);
           
           poporder((i * no_patches * no_years) + (j * no_years) + k) = i;
-          patchorder((i * no_patches * no_years) + (j * no_years) + k) = j;
-          yearorder((i * no_patches * no_years) + (j * no_years) + k) = k;
+          patchorder((i * no_patches * no_years) + (j * no_years) + k) = patch_indices(j);
+          yearorder((i * no_patches * no_years) + (j * no_years) + k) = year_indices(k);
         }
       }
     }
@@ -14469,6 +14533,22 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
     
     f1_annuc_num = rep(0, no_mainyears);
     f2_annuc_num = rep(0, no_mainyears);
+  }
+  
+  // Covariate values must be given for all years, even if only some are chosen
+  if (!raw) {
+    const int all_years = static_cast<int>(mainyears_.length());
+    
+    for (NumericVector* values : {&f1_inda_num, &f2_inda_num, &f1_indb_num,
+        &f2_indb_num, &f1_indc_num, &f2_indc_num, &f1_annua_num, &f2_annua_num,
+        &f1_annub_num, &f2_annub_num, &f1_annuc_num, &f2_annuc_num}) {
+      *values = expand_years(*values, year_indices, all_years, NumericVector::create(0.0));
+    }
+    for (StringVector* values : {&f1_inda_cat, &f2_inda_cat, &f1_indb_cat,
+        &f2_indb_cat, &f1_indc_cat, &f2_indc_cat, &r1_inda, &r2_inda, &r1_indb,
+        &r2_indb, &r1_indc, &r2_indc}) {
+      *values = expand_years(*values, year_indices, all_years, StringVector::create("none"));
+    }
   }
   
   //Rcout << "mpm_create U.     " << endl;
