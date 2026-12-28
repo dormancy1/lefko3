@@ -38,7 +38,7 @@ historical MPM is used. Abbreviations for groups of stages are also usable
 
 \item{age2}{A vector showing the age of the stage in occasion \emph{t} in
 the transition to be affected by density. Only needed if an age-by-stage MPM
-is used.}
+is used. If set to \code{NA}, then the transition is affected at all ages.}
 
 \item{style}{A vector coding for the style of density dependence on each
 transition subject to density dependence. Options include \code{1},

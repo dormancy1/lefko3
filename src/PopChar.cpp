@@ -3828,6 +3828,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
   arma::ivec agestages_age;
   int agestages_rows = 0;
   int age_min = 0;
+  int age_max = 0;
   
   if (agestages.isNotNull()) {
     if (is<NumericVector>(agestages)) {
@@ -3849,7 +3850,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
         agestages_age = as<arma::ivec>(agestages_["age"]);
         agestages_rows = agestages_stage.length();
         age_min = agestages_age.min();
-        
+        age_max = agestages_age.max();
         agebystage = true;
       }
     } else {
@@ -3977,7 +3978,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (static_cast<int>(prop_stages(j)) == static_cast<int>(agestages_stageid(k) - 1)) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4002,7 +4003,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4036,7 +4037,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (static_cast<int>(prop0_stages(j)) == static_cast<int>(agestages_stageid(k) - 1)) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4061,7 +4062,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4095,7 +4096,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (static_cast<int>(imm_stages(j)) == static_cast<int>(agestages_stageid(k) - 1)) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4120,7 +4121,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4154,7 +4155,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (static_cast<int>(mat_stages(j)) == static_cast<int>(agestages_stageid(k) - 1)) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4179,7 +4180,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4213,7 +4214,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (rep_stages(j) == agestages_stageid(k) - 1) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4238,7 +4239,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4272,7 +4273,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (mat_rep0_stages(j) == agestages_stageid(k) - 1) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4297,7 +4298,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4331,7 +4332,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (obs_stages(j) == agestages_stageid(k) - 1) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4356,7 +4357,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4390,7 +4391,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (obs0_stages(j) == agestages_stageid(k) - 1) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4415,7 +4416,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4449,7 +4450,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
               if (all_stages(j) == agestages_stageid(k) - 1) {
                 if (IntegerVector::is_na(age2_di(i))) {
                   found_stages++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   found_stages++;
                 }
               }
@@ -4474,7 +4475,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
-                } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                   age3_vec(a3_counter) = agestages_age(k);
                   stageid3_vec(a3_counter) = agestages_stageid(k);
                   a3_counter++;
@@ -4513,7 +4514,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                   if (current_group(j) == agestages_stageid(k) - 1) {
                     if (IntegerVector::is_na(age2_di(i))) {
                       found_stages++;
-                    } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                    } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                       found_stages++;
                     }
                   }
@@ -4538,7 +4539,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
                       age3_vec(a3_counter) = agestages_age(k);
                       stageid3_vec(a3_counter) = agestages_stageid(k);
                       a3_counter++;
-                    } else if (agestages_age(k) == (age2_di(i) + 1)) {
+                    } else if (agestages_age(k) == std::min((age2_di(i) + 1), age_max)) {
                       age3_vec(a3_counter) = agestages_age(k);
                       stageid3_vec(a3_counter) = agestages_stageid(k);
                       a3_counter++;
@@ -5596,7 +5597,7 @@ Rcpp::DataFrame density_reassess(DataFrame stageframe, DataFrame dens_inp,
 //' (see Notes).
 //' @param age2 A vector showing the age of the stage in occasion \emph{t} in
 //' the transition to be affected by density. Only needed if an age-by-stage MPM
-//' is used.
+//' is used. If set to \code{NA}, then the transition is affected at all ages.
 //' @param style A vector coding for the style of density dependence on each
 //' transition subject to density dependence. Options include \code{1},
 //' \code{ricker}, \code{ric}, or \code{r} for the Ricker function; \code{2},
@@ -6442,6 +6443,37 @@ DataFrame density_input(List mpm, Nullable<RObject> stage3 = R_NilValue,
     }
   } else {
     new_gamma_vec = gamma_vec;
+  }
+  
+  // Transitions entered without age apply to all ages, with one line per age
+  if (agebystage && any(is_na(new_age2_vec)).is_true()) {
+    IntegerVector mpm_ages = sort_unique(as<IntegerVector>(agestages["age"]));
+    IntegerVector used_rows;
+    IntegerVector used_ages;
+    
+    for (int i = 0; i < new_age2_vec.length(); i++) {
+      if (IntegerVector::is_na(new_age2_vec(i))) {
+        for (int j = 0; j < mpm_ages.length(); j++) {
+          used_rows.push_back(i);
+          used_ages.push_back(mpm_ages(j));
+        }
+      } else {
+        used_rows.push_back(i);
+        used_ages.push_back(new_age2_vec(i));
+      }
+    }
+    
+    new_stage3_names = new_stage3_names[used_rows];
+    new_stage2_names = new_stage2_names[used_rows];
+    new_stage1_names = new_stage1_names[used_rows];
+    new_age2_vec = used_ages;
+    new_style_vec = new_style_vec[used_rows];
+    new_time_delay_vec = new_time_delay_vec[used_rows];
+    new_alpha_vec = new_alpha_vec[used_rows];
+    new_beta_vec = new_beta_vec[used_rows];
+    new_gamma_vec = new_gamma_vec[used_rows];
+    new_type_vec = new_type_vec[used_rows];
+    new_type_t12_vec = new_type_t12_vec[used_rows];
   }
   
   DataFrame output_tab = DataFrame::create(_["stage3"] = new_stage3_names,

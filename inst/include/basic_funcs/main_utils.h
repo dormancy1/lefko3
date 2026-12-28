@@ -10262,6 +10262,9 @@ namespace LefkoUtils {
   //' @param exp_tol The exponent maximmum limit being used.
   //' @param historical A Boolean value indicating whether the lefkoMat object
   //' is historical.
+  //' @param agestages The \code{agestages} data frame within the input lefkoMat
+  //' object. Only used if the MPM is age-by-stage, in which case matrix elements
+  //' are found via both stage and age.
   //' 
   //' @return No objects are returned, though some inputs are modified.
   //' 
@@ -10270,135 +10273,120 @@ namespace LefkoUtils {
   inline void density_prep (List& dens_index, arma::uvec& dyn_style,
     arma::vec& dyn_alpha, arma::vec& dyn_beta, arma::vec& dyn_gamma,
     const DataFrame dens_input, const DataFrame hstages,
-    const DataFrame stageframe, const double exp_tol, const bool historical) {
+    const DataFrame stageframe, const double exp_tol, const bool historical,
+    const Nullable<DataFrame> agestages = R_NilValue) {
     
     Rcpp::StringVector di_stage3 = as<StringVector>(dens_input["stage3"]);
     Rcpp::StringVector di_stage2 = as<StringVector>(dens_input["stage2"]);
     Rcpp::StringVector di_stage1 = as<StringVector>(dens_input["stage1"]);
     int di_size = di_stage3.length();
     
+    // Matrix rows are looked up via maps, because comparing the names of all stages
+    // for every line of the density input is slow in large MPMs
+    bool agebystage {false};
+    DataFrame agestages_df;
+    if (!historical && agestages.isNotNull()) {
+      agestages_df = as<DataFrame>(agestages);
+      if (agestages_df.length() > 1) agebystage = true;
+    }
+    
+    arma::uvec di_stage32_id(di_size, fill::zeros);
+    arma::uvec di_stage21_id(di_size, fill::zeros);
+    arma::uvec di_index(di_size, fill::zeros);
+    
+    const char* stage_error = "Some stages entered in argument density do not exist in the life history model.";
+    std::unordered_map<std::string, int> row_map;
+   
     if (historical) {
-      StringVector stage3 = as<StringVector>(hstages["stage_2"]);
-      StringVector stage2r = as<StringVector>(hstages["stage_1"]);
-      StringVector stage2c = as<StringVector>(hstages["stage_2"]);
-      StringVector stage1 = as<StringVector>(hstages["stage_1"]);
-      int hst_size = stage3.length();
+      StringVector hst_stage2 = as<StringVector>(hstages["stage_2"]);
+      StringVector hst_stage1 = as<StringVector>(hstages["stage_1"]);
+      int hst_size = hst_stage2.length();
       
-      arma::uvec hst_3(hst_size, fill::zeros);
-      arma::uvec hst_2r(hst_size, fill::zeros);
-      arma::uvec hst_2c(hst_size, fill::zeros);
-      arma::uvec hst_1(hst_size, fill::zeros);
-      
-      arma::uvec di_stage32_id(di_size, fill::zeros);
-      arma::uvec di_stage21_id(di_size, fill::zeros);
-      arma::uvec di_index(di_size, fill::zeros);
+      for (int i = 0; i < hst_size; i++) {
+        row_map.emplace(as<std::string>(hst_stage2(i)) + "\n" +
+          as<std::string>(hst_stage1(i)), i); // Only keeps the first instance
+      }
       
       for (int i = 0; i < di_size; i++) { // Loop through each density_input line
-        for (int j = 0; j < hst_size; j++) {
-          if (di_stage3(i) == stage3(j)) {
-            hst_3(j) = 1;
-          } else {
-            hst_3(j) = 0;
-          }
+        
+        std::string s3 = as<std::string>(di_stage3(i));
+        std::string s2 = as<std::string>(di_stage2(i));
+        std::string s1 = as<std::string>(di_stage1(i));
+        
+        auto pair32 = row_map.find(s3 + "\n" + s2);
+        auto pair21 = row_map.find(s2 + "\n" + s1);
+        if (pair32 == row_map.end() || pair21 == row_map.end()) {
+          throw Rcpp::exception(stage_error, false);
         }
         
-        for (int j = 0; j < hst_size; j++) {
-          if (di_stage2(i) == stage2r(j)) {
-            hst_2r(j) = 1;
-          } else {
-            hst_2r(j) = 0;
-          }
-        }
-        
-        for (int j = 0; j < hst_size; j++) {
-          if (di_stage2(i) == stage2c(j)) {
-            hst_2c(j) = 1;
-          } else {
-            hst_2c(j) = 0;
-          }
-        }
-        
-        for (int j = 0; j < hst_size; j++) {
-          if (di_stage1(i) == stage1(j)) {
-            hst_1(j) = 1;
-          } else {
-            hst_1(j) = 0;
-          }
-        }
-        
-        arma::uvec find_hst3 = find(hst_3);
-        arma::uvec find_hst2r = find(hst_2r);
-        arma::uvec find_hst2c = find(hst_2c);
-        arma::uvec find_hst1 = find(hst_1);
-        
-        if (static_cast<int>(find_hst3.n_elem) == 0 || static_cast<int>(find_hst2r.n_elem) == 0) {
-          throw Rcpp::exception("Some stages entered in argument density do not exist in the life history model.",
-            false);
-        }
-        if (static_cast<int>(find_hst1.n_elem) == 0 || static_cast<int>(find_hst2c.n_elem) == 0) {
-          throw Rcpp::exception("Some stages entered in argument density do not exist in the life history model.",
+        di_stage32_id(i) = pair32->second;
+        di_stage21_id(i) = pair21->second;
+        di_index(i) = di_stage32_id(i) + (di_stage21_id(i) * hst_size);
+      }
+      
+      dens_index = Rcpp::List::create(_["index32"] = di_stage32_id,
+        _["index21"] = di_stage21_id, _["index321"] = di_index);
+      
+    } else if (agebystage) {
+      StringVector agst_stage = as<StringVector>(agestages_df["stage"]);
+      IntegerVector agst_age = as<IntegerVector>(agestages_df["age"]);
+      IntegerVector di_age2 = as<IntegerVector>(dens_input["age2"]);
+      IntegerVector di_type = as<IntegerVector>(dens_input["type"]);
+      int agst_size = agst_stage.length();
+      int age_min = min(agst_age);
+      int age_max = max(agst_age);
+      
+      for (int i = 0; i < agst_size; i++) {
+        row_map.emplace(as<std::string>(agst_stage(i)) + "\n" +
+          std::to_string(agst_age(i)), i);
+      }
+      
+      for (int i = 0; i < di_size; i++) { // Loop through each density_input line
+        if (IntegerVector::is_na(di_age2(i))) {
+          throw Rcpp::exception("Argument density requires ages in variable age2 if the MPM is age-by-stage.",
             false);
         }
         
-        arma::uvec pop_32 = intersect(find_hst3, find_hst2r);
-        arma::uvec pop_21 = intersect(find_hst2c, find_hst1);
+        // Survivors are one time step older, up to the last age. Offspring are
+        // in the first age.
+        int age3 = di_age2(i) + 1;
+        if (age3 > age_max) age3 = age_max;
+        if (di_type(i) == 2) age3 = age_min;
         
-        di_stage32_id(i) = pop_32(0);
-        di_stage21_id(i) = pop_21(0);
-        di_index(i) = pop_32(0) + (pop_21(0) * hst_size);
-        
-        hst_3.zeros();
-        hst_2r.zeros();
-        hst_2c.zeros();
-        hst_1.zeros();
+        auto row3 = row_map.find(as<std::string>(di_stage3(i)) + "\n" +
+          std::to_string(age3));
+        auto row2 = row_map.find(as<std::string>(di_stage2(i)) + "\n" +
+          std::to_string(di_age2(i)));
+        if (row3 == row_map.end() || row2 == row_map.end()) {
+          throw Rcpp::exception("Some age-stage combinations entered in argument density do not exist in the life history model.",
+            false);
+        }
+        di_stage32_id(i) = row3->second;
+        di_stage21_id(i) = row2->second;
+        di_index(i) = di_stage32_id(i) + (di_stage21_id(i) * agst_size);
       }
       
       dens_index = Rcpp::List::create(_["index32"] = di_stage32_id,
         _["index21"] = di_stage21_id, _["index321"] = di_index);
       
     } else {
-      StringVector stage3 = as<StringVector>(stageframe["stage"]);
-      StringVector stage2 = as<StringVector>(stageframe["stage"]);
-      int ahst_size = stage3.length();
+      StringVector ahst_stage = as<StringVector>(stageframe["stage"]);
+      int ahst_size = ahst_stage.length();
       
-      arma::uvec ahst_3(ahst_size, fill::zeros);
-      arma::uvec ahst_2(ahst_size, fill::zeros);
-      
-      arma::uvec di_stage32_id(di_size, fill::zeros);
-      arma::uvec di_stage21_id(di_size, fill::zeros);
-      arma::uvec di_index(di_size, fill::zeros);
+      for (int i = 0; i < ahst_size; i++) {
+        row_map.emplace(as<std::string>(ahst_stage(i)), i);
+      }
       
       for (int i = 0; i < di_size; i++) { // Loop through each density_input
-        for (int j = 0; j < ahst_size; j++) {
-          if (di_stage3(i) == stage3(j)) {
-            ahst_3(j) = 1;
-          } else {
-            ahst_3(j) = 0;
-          }
+        auto row3 = row_map.find(as<std::string>(di_stage3(i)));
+        auto row2 = row_map.find(as<std::string>(di_stage2(i)));
+        if (row3 == row_map.end() || row2 == row_map.end()) {
+          throw Rcpp::exception(stage_error, false);
         }
         
-        for (int j = 0; j < ahst_size; j++) {
-          if (di_stage2(i) == stage2(j)) {
-            ahst_2(j) = 1;
-          } else {
-            ahst_2(j) = 0;
-          }
-        }
-        
-        arma::uvec find_ahst3 = find(ahst_3);
-        arma::uvec find_ahst2 = find(ahst_2);
-        
-        if (static_cast<int>(find_ahst3.n_elem) == 0 || static_cast<int>(find_ahst2.n_elem) == 0) {
-          throw Rcpp::exception("Some stages entered in argument density do not exist in the life history model.",
-            false);
-        }
-        
-        di_stage32_id(i) = find_ahst3(0);
-        di_stage21_id(i) = find_ahst2(0);
-        di_index(i) = find_ahst3(0) + (find_ahst2(0) * ahst_size);
-        
-        ahst_3.zeros();
-        ahst_2.zeros();
+        di_stage32_id(i) = row3->second;
+        di_stage21_id(i) = row2->second;
+        di_index(i) = di_stage32_id(i) + (di_stage21_id(i) * ahst_size);
       }
       
       dens_index = Rcpp::List::create(_["index3"] = di_stage32_id,

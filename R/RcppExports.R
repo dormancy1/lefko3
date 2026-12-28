@@ -2261,6 +2261,18 @@ NULL
 #' @noRd
 NULL
 
+#' Sum Positive Elements in Each Column of a Matrix
+#' 
+#' @name positive_col_sums
+#' 
+#' @param mat A numeric matrix, or a sparse matrix of class \code{dgCMatrix}.
+#' 
+#' @return An arma vector holding the sum of positive elements in each column.
+#' 
+#' @keywords internal
+#' @noRd
+NULL
+
 #' Core Time-based Density-Dependent Population Matrix Projection Function
 #' 
 #' Function \code{proj3dens()} runs density-dependent matrix projections.
@@ -5400,7 +5412,7 @@ actualstage3 <- function(data, check_stage = TRUE, check_age = FALSE, historical
 #' (see Notes).
 #' @param age2 A vector showing the age of the stage in occasion \emph{t} in
 #' the transition to be affected by density. Only needed if an age-by-stage MPM
-#' is used.
+#' is used. If set to \code{NA}, then the transition is affected at all ages.
 #' @param style A vector coding for the style of density dependence on each
 #' transition subject to density dependence. Options include \code{1},
 #' \code{ricker}, \code{ric}, or \code{r} for the Ricker function; \code{2},

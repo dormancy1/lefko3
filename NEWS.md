@@ -27,6 +27,14 @@
 
 ## USER VISIBLE CHANGES
 
+* Function density_input() now gives one line per age when age-by-stage
+  transitions are entered without ages, and includes survival transitions in the
+  last age.
+  
+* Density dependent projections of large sparse MPMs with function projection3()
+  are now much faster, particularly when many matrix elements are density
+  dependent.
+  
 * The data_out argument in function modelsearch() is now set to TRUE, so that
   lefkoMod objects can be evaluated by function check_fits() by default.
   
@@ -55,6 +63,17 @@
   
 ## BUG FIXES
 
+* Fixed error in projection3() and f_projection3() in which density dependence
+  in age-by-stage MPMs ignored age and altered the wrong matrix elements, mostly
+  leaving projections unchanged.
+  
+* Fixed error in projection3() and f_projection3() in which, with substoch = 2,
+  density dependent survival elements were set to 0 instead of being reduced to
+  keep the sum of survival transitions from a stage at 1.
+  
+* Function projection3() no longer includes fecundity in the column sums used to
+  limit survival when substoch = 2, provided that U matrices are available.
+  
 * Function projection3() now matches the stages in argument start_frame by exact
   name. Previously, stages whose names occur within other stage names (such as
   Lg within XLg) were assigned to the wrong rows, and individuals were lost.
