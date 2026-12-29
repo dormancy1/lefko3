@@ -220,7 +220,7 @@ lathmat2agep <- aflefko2(year = "all", patch = "all", stageframe = lathframeln,
 image3(lathmat2age, used = 1)
 ```
   
-  <p style="text-indent: 20px">The clear squares refer to zero elements, and the red elements refer to non-zero values corresponding to survival transitions and fecundity. The vast number of zeros may be surprising, but this matrix is a supermatrix organized by age first, with stage organizing within-age blocks. The first age is age 1, and includes seedlings but may also include adults, if that is when they were first observed. The number of elements estimated is greater now than in the typical ahistorical MPM, because now we have added age as a major factor for analysis. This matrix is overwhelmingly composed of elements that must be 0, and so it is a rather sparse matrix ((1070.67 + 54)  / 3969 = 28.3% of elements).</p>
+  <p style="text-indent: 20px">The clear squares refer to zero elements, and the red elements refer to non-zero values corresponding to survival transitions and fecundity. The vast number of zeros may be surprising, but this matrix is a supermatrix organized by age first, with stage organizing within-age blocks. The first age is age 1, and includes seedlings but may also include adults, if that is when they were first observed. The number of elements estimated is greater now than in the typical ahistorical MPM, because now we have added age as a major factor for analysis. This matrix is overwhelmingly composed of elements that must be 0, and so it is a rather sparse matrix ((1091.67 + 54)  / 3969 = 28.9% of elements).</p>
   
   <p style="text-indent: 20px">We can view the order of ages and stages using the `agestages` element of the lefkoMat object we produced, as below. Note that our matrix is 63 rows by 63 columns, and this object gives us the exact order used.</p>
 ```{r Ch8.14}
@@ -247,14 +247,14 @@ sl2 <- slambda3(lathmat2age) #Stochastic growth rate
 sl2$expa <- exp(sl2$a)
 
 par(mfrow = c(1,2))
-plot(lambda ~ year2, data = lambda2, ylim = c(0.90, 1.02),xlab = "Year",
+plot(lambda ~ year2, data = lambda2, ylim = c(0.90, 1.20),xlab = "Year",
   ylab = expression(lambda), type = "l", lty= 1, lwd = 2, bty = "n")
 abline(a = lambda2m$lambda[1], b = 0, lty = 2, lwd= 2, col = "orangered")
 abline(a = sl2$expa[1], b = 0, lty = 2, lwd= 3, col = "darkred")
 legend("bottomleft", c("det annual", "det mean", "stochastic"), lty = c(1, 2, 2),
   col = c("black", "orangered", "darkred"), lwd = c(2, 2, 3), bty = "n")
 
-plot(lambda ~ patch, data = lambda2mp[1:6,], ylim = c(0.90, 1.02), xlab = "Patch",
+plot(lambda ~ patch, data = lambda2mp[1:6,], ylim = c(0.90, 1.20), xlab = "Patch",
   ylab = expression(lambda), type = "l", lty= 1, lwd = 2, bty = "n")
 abline(a = lambda2m$lambda[1], b = 0, lty = 2, lwd= 2, col = "orangered")
 abline(a = sl2$expa[1], b = 0, lty = 2, lwd= 2, col = "darkred")
@@ -262,7 +262,7 @@ legend("bottomleft", c("patch det mean", "pop det mean", "pop sto"), lty = c(1, 
   col = c("black", "orangered", "darkred"), lwd = 2, bty = "n")
 ```
   
-  <p style="text-indent: 20px">Deterministic and stochastic analyses suggest that the population and all patches are slightly declining, with years and patches generally associated with $\lambda < 1$ and $a = \text{log} \lambda _{S} < 0$. Qualitatively, they agree with the $\lambda$ and $a = \text{log} \lambda _{S}$ estimates from our other *Lathyrus* vignettes.</p>
+  <p style="text-indent: 20px">Deterministic and stochastic analyses suggest that the population and all patches are growing, with the mean matrices associated with $\lambda > 1$ and $a = \text{log} \lambda _{S} > 0$. However, $\lambda$ dropped each year, and the final year was associated with $\lambda < 1$.These estimates are somewhat higher than those from our other *Lathyrus* vignettes, in which the $\lambda$ of the mean matrix ranges from slightly below 1 to approximately 1.</p>
   
   <p style="text-indent: 20px">We may wish some standard errors for some of these values. Here, we bootstrap the data in order to estimate standard errors for the mean matrix lambda and stochastic lambda. To prevent this exercise from taking too long, we will only conduct 10 bootstrapped replicates.</p>
 ```{r Ch8.17}
@@ -317,7 +317,7 @@ legend("topright", c("deterministic", "stochastic"), col = c("black", "red"),
   pch = 15, bty = "n")
 ```
   
-  <p style="text-indent: 20px">The stable stage distribution shows high levels of dormant seeds and mid-sized adults. Small-sized adults comprise the smallest part of the stable age-stage structure. Deterministic and stochastic analyses show more or less the same results.</p>
+  <p style="text-indent: 20px">The stable stage distribution shows high levels of dormant seeds and mid-sized adults. Small-sized flowering adults comprise the smallest part of the stable age-stage structure. Deterministic and stochastic analyses show more or less the same results.</p>
   
   <p style="text-indent: 20px">Now let's take a look at the reproductive values. We'll go straight to the plots, as with the stable stage distribution.</p>
 ```{r Ch8.19, fig.cap = "Figure 8.6. Age-stage reproductive values"}
@@ -325,15 +325,15 @@ ehrlen2rv <- repvalue3(lathmat2mean)
 ehrlen2rv_s <- repvalue3(lathmat2age, stochastic = TRUE, seed = 42)
 
 barplot(t(cbind.data.frame(ehrlen2rv$rep_value, ehrlen2rv_s$rep_value)),
-  beside = T, ylab = "Relative rep value", xlab = "Age-Stage", ylim = c(0, 1.5),
+  beside = T, ylab = "Relative rep value", xlab = "Age-Stage", ylim = c(0, 4),
   col = c("black", "red"), bty = "n")
-text(cex=0.5, y = -0.06, x = seq(from = 0, to = 2.98*length(rownames(ss_props)),
+text(cex=0.5, y = -0.16, x = seq(from = 0, to = 2.98*length(rownames(ss_props)),
   by = 3), rownames(ss_props), xpd=TRUE, srt=45)
 legend("topleft", c("deterministic", "stochastic"), col = c("black", "red"),
   pch = 15, bty = "n")
 ```
   
-  <p style="text-indent: 20px">We see reproductive values above 0 starting with dormant adults, and generally increasing with size, and slightly with age. These patterns hold in both deterministic and stochastic analyses.</p>
+  <p style="text-indent: 20px">We see reproductive values above 0 starting with seedlings, and generally increasing with size and age. Dormant seeds have reproductive values of 0 because the stageframe sets the maximum age of seedlings to 1, and so seeds that remain dormant have no seedling stage to germinate into. These patterns hold in both deterministic and stochastic analyses.</p>
   
   <p style="text-indent: 20px">We will next assess which matrix elements $\lambda$ and $\lambda_S$ are most sensitive to changes in via deterministic and stochastic sensitivity analysis.</p>
 ```{r Ch8.20}
@@ -353,7 +353,7 @@ which(as.matrix(lathmat2msens_s$ah_sensmats[[1]]) ==
   max(as.matrix(lathmat2msens_s$ah_sensmats[[1]])[which(lathmat2mean$A[[1]] > 0)]))
 ```
   
-  <p style="text-indent: 20px">The highest deterministic and stochastic sensitivity values are associated with the same element (3779), which is the transition from medium-sized to large flowering adult in the oldest age. Inspecting the sensitivity matrix (type `lathmat2msens$ah_sensmats[[1]]` to view the full deterministic sensitivity matrix, or `lathmat2msens_s$ah_sensmats[[1]]` to view the full stochastic sensitivity matrix) also shows that transitions near this element are associated with rather high sensitivities.</p>
+  <p style="text-indent: 20px">The highest deterministic and stochastic sensitivity values are associated with the same element (3213), which is the transition from medium-sized non-flowering adult to the largest flowering adult in the oldest age. Inspecting the sensitivity matrix (type `lathmat2msens$ah_sensmats[[1]]` to view the full deterministic sensitivity matrix, or `lathmat2msens_s$ah_sensmats[[1]]` to view the full stochastic sensitivity matrix) also shows that transitions near this element are associated with rather high sensitivities.</p>
   
   <p style="text-indent: 20px">Let's now assess the elasticity of $\lambda$ or $\lambda_S$ to matrix elements.</p>
 ```{r Ch8.21}
@@ -370,7 +370,7 @@ max(lathmat2melas_s$ah_elasmats[[1]][which(lathmat2mean$A[[1]] > 0)])
 which(as.matrix(lathmat2melas_s$ah_elasmats[[1]]) == max(lathmat2melas_s$ah_elasmats[[1]]))
 ```
   
-  <p style="text-indent: 20px">The deterministic and stochastic analyses again agree, with the highest elasticity in both cases associated with the transition from large to medium-sized flowering adult in the oldest age (element 3903). As in the sensitivity analyses, medium-sized and large flowering adults are most important, although the actual transitions differ.</p>
+  <p style="text-indent: 20px">The deterministic and stochastic analyses again agree, with the highest elasticity in both cases associated with the transition from seedling in age 1 to small non-flowering adult in age 2 (element 89). This differs from the sensitivity analyses, in which transitions to large flowering adults were most important.</p>
   
   <p style="text-indent: 20px">Elasticity values can be treated as additive and sum to 1.0 within single matrices. This allows us to make interesting comparisons, such as to compare the elasticity of population growth rate to changes in transitions associated with specific stages. Let's conduct such an analysis, and plot the results.</p>
 ```{r Ch8.22, fig.cap = "Figure 8.7. Elasticities by age-stage"}
@@ -386,13 +386,13 @@ rownames(elas_put_together) <- apply(as.matrix(c(1:dim(lathmat2melas$agestages)[
 barplot(t(elas_put_together), beside=T, names.arg = rep(NA,
     length(rownames(elas_put_together))), ylab = "Elasticity", xlab = "Stage",
   col = c("black", "orangered"), bty = "n")
-text(cex=0.5, y = -0.028, x = seq(from = 0, to = 2.98*length(rownames(elas_put_together)),
+text(cex=0.5, y = -0.010, x = seq(from = 0, to = 2.98*length(rownames(elas_put_together)),
     by = 3), rownames(elas_put_together), xpd=TRUE, srt=45)
 legend("topleft", c("deterministic", "stochastic"), col = c("black", "orangered"),
   pch = 15, bty = "n")
 ```
   
-  <p style="text-indent: 20px">We see in the analysis above that the population growth rate is most elastic to changes in flowering and non-flowering mid-sized older adults, followed by larger flowering adults of the same age. Deterministic and stochastic results are nearly identical, and so we would infer that environmental stochasticity has little impact on these elasticities here.</p>
+  <p style="text-indent: 20px">We see in the analysis above that the population growth rate is most elastic to changes in flowering and non-flowering mid-sized older adults, followed by larger flowering adults of the same age. Seedlings and small non-flowering adults in age 2 also have some influence. Deterministic and stochastic results are very similar, and so we would infer that environmental stochasticity has little impact on these elasticities here.</p>
   
   <p style="text-indent: 20px">Our estimated elasticities can also be summarized by transition type. Let's take a look at a plot, using the `summary.lefkoElas()` function to help us assess these transition types.</p>
 ```{r Ch8.23, fig.cap = "Figure 8.8. Elasticities by transition type"}
@@ -410,7 +410,7 @@ legend("topright", c("deterministic", "stochastic"), col = c("black", "orangered
   pch = 15, bty = "n")
 ```
   
-  <p style="text-indent: 20px">We see in the plot above that deterministic and stochastic analyses agree about the importance and influence of transition types to population growth rate. Specifically, the population growth rate is most strongly elastic in response to changes in growth transitions, and almost completely inelastic to changes in fecundity. Shrinkage is almost as influential as growth, while stasis is much less important.</p>
+  <p style="text-indent: 20px">We see in the plot above that deterministic and stochastic analyses agree about the importance and influence of transition types to population growth rate. Specifically, the population growth rate is most strongly elastic in response to changes in growth transitions, followed by shrinkage transitions. Stasis is much less important, and fecundity has the least influence.</p>
   
   <p style="text-indent: 20px">In addition to sensitivity and elasticity analyses, we can use package `lefko3` to assess the actual impacts of demographic shifts or differences on the population growth rate. Three tools for this purpose are the life table response experiment (LTRE), and its stochastic versions the stochastic life table response experiment (sLTRE) and the small noise approximation LTRE (SNA-LTRE). All three are available via the `ltre3()` function. Below, we perform a standard deterministic LTRE to assess the impact of space on the population growth rate. This is done via a comparison of patch-level demography to the grand mean matrix, which is the default comparison if no reference matrices are provided. Remove the hashtag from the second line to see the full structure of the resulting object. Particularly, you will notice that the first element, `cont_mean`, is a list of six matrices. These matrices show the actual impact of the difference in elements between the respective patch-level matrix and the reference matrix (here, the grand population mean matrix) on the population growth rate $\lambda$. After this, we see similar structure to the input `lefkoMat` object, including the stageframe and order of matrices.</p>
 ```{r Ch8.24}
@@ -459,7 +459,7 @@ legend("topleft", c("deterministic", "stochastic mean", "stochastic SD"),
   col = c("black", "grey", "red"), pch = 15, bty = "n")
 ```
   
-  <p style="text-indent: 20px">The output above shows that mid-sized non-flowering and flowering adults and seedlings exert strong influences on both $\lambda$ and $\text{log} \lambda$. This appears to be primarily through changes to the mean transition values, with only a small contribution due to changes in the variability of transition values in the stochastic case.</p>
+  <p style="text-indent: 20px">The output above shows that mid-sized non-flowering and flowering adults and seedlings exert strong influences on both $\lambda$ and $\text{log} \lambda$. This appears to be primarily through changes to the mean transition values, although changes in the variability of transition values also make noticeable contributions among adults in the stochastic case.</p>
   
   <p style="text-indent: 20px">Finally, we will assess what transition types exert the greatest impact on population growth rate.</p>
 ```{r Ch8.27, fig.cap = "Figure 8.10. LTRE contributions by transition type"}
@@ -474,11 +474,11 @@ ltresums_tneg <- cbind(lathmat2m_ltre_summary$ahist_mean$matrix1_neg,
   lathmat2m_sltre_summary$ahist_sd$matrix1_neg)
 
 barplot(t(ltresums_tpos), beside = T, col = c("black", "grey", "red"),
-  ylim = c(-0.04, 0.04))
+  ylim = c(-0.05, 0.04))
 barplot(t(ltresums_tneg), beside = T, col = c("black", "grey", "red"),
   add = TRUE)
 abline(0, 0, lty = 3)
-text(cex=0.85, y = -0.050, x = seq(from = 2, 
+text(cex=0.85, y = -0.060, x = seq(from = 2, 
     to = 3.98*length(lathmat2m_ltre_summary$ahist_mean$category), by = 4),
   lathmat2m_ltre_summary$ahist_mean$category, xpd=TRUE, srt=45)
 legend("topleft", c("deterministic", "stochastic mean", "stochastic SD"),

@@ -427,7 +427,7 @@ lathmat2ipm <- flefko2(stageframe = lathframeipm, modelsuite = lathmodels2ipm,
 #summary(lathmat2ipm, check_cycle = FALSE)
 ```
   
-  <p style="text-indent: 20px">The ahistorical IPMs are certainly smaller than the historical IPMs, but are nonetheless quite large. Although huge, these matrices are not sparse - an average of 9,180.3 elements out of 10,609 per matrix are estimated (86.5%; note that the summary() function only counts elements as estimated if they equal a value other than 0, leading the exact number of estimated elements to vary among matrices when elements are estimated at near 0).</p>
+  <p style="text-indent: 20px">The ahistorical IPMs are certainly smaller than the historical IPMs, but are nonetheless quite large. Although huge, these matrices are not sparse - an average of 9,183.3 elements out of 10,609 per matrix are estimated (86.6%; note that the summary() function only counts elements as estimated if they equal a value other than 0, leading the exact number of estimated elements to vary among matrices when elements are estimated at near 0).</p>
   
   <p style="text-indent: 20px">Let's do a further comparison - let's view a matrix plot of each kind of MPM, ahistorical and then historical. First, the ahistorical plot.</p>
 
@@ -467,7 +467,7 @@ l3mcond <- cond_hmpm(lath3ipmmean)
   
 #### Step 5. MPM analysis 
   
-  <p style="text-indent: 20px">Now let's estimate and plot the deterministic population growth rate, $\lambda$, for each year. We find that the historical estimates of $\lambda$ lose some of the variability in the ahistorical estimates, but are nonetheless in line with each other. Please note we may also estimate standard errors for lambda, and methods to do so are illustrated in other vignettes (see particularly the vignette on *Cypripedium candidum* function-based MPMs). We will not do so here because the historical IPM will be too large in bootstrapped form.</p>
+  <p style="text-indent: 20px">Now let's estimate and plot the deterministic population growth rate, $\lambda$, for each year. We find that the historical estimates of $\lambda$ lose some of the variability in the ahistorical estimates, and are lower than the ahistorical estimates in two of the three years. Please note we may also estimate standard errors for lambda, and methods to do so are illustrated in other vignettes (see particularly the vignette on *Cypripedium candidum* function-based MPMs). We will not do so here because the historical IPM will be too large in bootstrapped form.</p>
 
 ``` r
 ipm2lambda <- lambda3(lathmat2ipm)
@@ -486,23 +486,23 @@ legend("bottomleft", c("ahistorical", "historical"), lty = c(1, 2),
 
 ``` r
 lambda3(lath2ipmmean)
-#>   pop patch    lambda
-#> 1   1     1 0.8760284
+#>   pop patch   lambda
+#> 1   1     1 1.001979
 lambda3(lath3ipmmean)
 #>   pop patch    lambda
 #> 1   1     1 0.9354116
 
 set.seed(42)
 slambda3(lathmat2ipm)
-#>   pop patch          a        var        sd          se
-#> 1   1     1 -0.1364124 0.05099997 0.2258317 0.002258317
+#>   pop patch           a        var        sd          se
+#> 1   1     1 0.001540808 0.04121252 0.2030087 0.002030087
 set.seed(42)
 slambda3(lathmat3ipm, times = 1000)
 #>   pop patch           a         var          sd           se
 #> 1   1     1 -0.06670407 2.74375e-06 0.001656427 5.238081e-05
 ```
   
-  <p style="text-indent: 20px">The historical growth rate is larger than the ahistorical in both deterministic and stochastic analyses, although all four numbers suggest a declining population. Now let's compare the stable stage distribution from both the ahistorical and historical mean MPMs.</p>
+  <p style="text-indent: 20px">The historical growth rate is smaller than the ahistorical in both deterministic and stochastic analyses. The historical analyses suggest a declining population, while the ahistorical analyses suggest a roughly stable one. Now let's compare the stable stage distribution from both the ahistorical and historical mean MPMs.</p>
 
 ``` r
 ipm2ss <- stablestage3(lath2ipmmean)
@@ -529,7 +529,7 @@ legend("topright", c("det ahist", "det hist", "sto ahist", "sto hist"),
 par(lty = lty.o) # This statement returns plot parameters to the default
 ```
   
-  <p style="text-indent: 20px">Both ahistorical and historical approaches show the stable stage distribution dominated by the dormant seed stage. The next highest is the seedling stage, followed by the adult dormant stage. Stochastic analysis shows similar patterns.</p>
+  <p style="text-indent: 20px">Both ahistorical and historical approaches show the stable stage distribution dominated by the dormant seed stage. The next highest is the seedling stage, followed by one of the smallest adult stages and the adult dormant stage. Stochastic analysis shows similar patterns.</p>
   
   <p style="text-indent: 20px">We will now move on to elasticity analysis. We will reduce the number of occasion steps simulated in the stochastic historical analysis to reduce the amount of computer processing time (this might take several hours even with the number of steps reduced).</p>
 
@@ -566,7 +566,7 @@ legend("topright", c("det ahist", "det hist", "sto ahist", "sto hist"),
 par(lty = lty.o) # This statement returns plot parameters to the default
 ```
   
-  <p style="text-indent: 20px">The plot of these distributions shows a strong influence of history. In the ahistorical analyses, population growth rate is most elastic in response to relatively small adults, and barely elastic in response to dormant seeds and seedlings. In contrast, in the historical analyses, it is most elastic in response to dormant seeds, followed by one of the smallest adult stages and seedlings, and less elastic in response to most other adults. Vegetative dormancy is moderately influential in all analyses. Deterministic and stochastic results are very similar, suggesting that environmental stochasticity has little influence on these patterns.</p>
+  <p style="text-indent: 20px">The plot of these distributions shows an influence of history. In the ahistorical analyses, population growth rate is most elastic in response to one of the smallest adult stages, followed by seedlings and then dormant seeds. In contrast, in the historical analyses, it is most elastic in response to dormant seeds, followed by the same small adult stage and seedlings. In both cases, it is less elastic in response to most other adults. Vegetative dormancy is moderately influential in all analyses. Deterministic and stochastic results are very similar, suggesting that environmental stochasticity has little influence on these patterns.</p>
   
   <p style="text-indent: 20px">Package `lefko3` also includes functions to conduct many other analyses, including deterministic and stochastic life table response experiments, and general projection including quasi-extinction analysis and density dependent analysis. Users wishing to conduct these analyses should see our free e-manual called <a href = "https://revolutionarydemography-lefko3gentle.share.connect.posit.cloud/">*lefko3: a gentle introduction*</a>, as well as through the resources found on the <a href = "http://www.revolutionarydemography.com/projects.html">**{r}evolutionary demography**</a> website.</p>
   

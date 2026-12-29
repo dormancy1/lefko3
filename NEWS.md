@@ -1,4 +1,4 @@
-# lefko3 6.8.0 (20XX-XX-XX)
+# lefko3 7.0.0 (2026-12-30)
 
 ## NEW FEATURES
 
@@ -68,7 +68,10 @@
   name, and names including the letters "all" no longer select all patches or
   populations.
 
-* Vignette updates.
+* Vignettes for Lathyrus vernus IPMs and function-based age-by-stage MPMs have
+  been updated to reflect corrected survival-transitions from juvenile stages.
+  
+* General vignette updates.
   
 ## BUG FIXES
 
