@@ -272,30 +272,38 @@ namespace LefkoMats {
     replacements.col(7).fill(0.);
     replacements.col(8).fill(0.);
     
+    // Positions of each index to be replaced
+    std::unordered_map<double, std::vector<arma::uword>> all_places;
+    for (int i = 0; i < n; i++) all_places[idx321old(i)];
+    for (arma::uword i = 0; i < allst321.n_elem; i++) {
+      auto found_index = all_places.find(allst321(i));
+      if (found_index != all_places.end()) found_index->second.push_back(i);
+    }
+    
     for (int i = 0; i < n; i++) {
-      arma::uvec correctplace = find(allst321 == idx321old(i));
+      const std::vector<arma::uword>& correctplace = all_places[idx321old(i)];
       
-      int m = static_cast<int>(correctplace.n_elem); 
+      int m = static_cast<int>(correctplace.size());
       
       for (int j = 0; j < m; j++) {
         if (convtype(i) == 1.) {
-          if (gvnrate(i) >= 0.) {replacements(correctplace(j), 0) = gvnrate(i);}
-          if (eststag3(i) != -1 && idx321new(i) >= 0) {replacements(correctplace(j), 1) = idx321new(i);}
-          if (offset(i) != 0.) {replacements(correctplace(j), 7) = offset(i);}
+          if (gvnrate(i) >= 0.) {replacements(correctplace[j], 0) = gvnrate(i);}
+          if (eststag3(i) != -1 && idx321new(i) >= 0) {replacements(correctplace[j], 1) = idx321new(i);}
+          if (offset(i) != 0.) {replacements(correctplace[j], 7) = offset(i);}
         }
         
         if (convtype(i) == 2.) {
-          if (gvnrate(i) >= 0.) {replacements(correctplace(j), 2) = gvnrate(i);}
-          if (eststag3(i) != -1 && idx321new(i) >= 0) {replacements(correctplace(j), 3) = idx321new(i);}
-          if (offset(i) != 0.) {replacements(correctplace(j), 8) = offset(i);}
+          if (gvnrate(i) >= 0.) {replacements(correctplace[j], 2) = gvnrate(i);}
+          if (eststag3(i) != -1 && idx321new(i) >= 0) {replacements(correctplace[j], 3) = idx321new(i);}
+          if (offset(i) != 0.) {replacements(correctplace[j], 8) = offset(i);}
         }
         
         if (convtype(i) == 3.) {
-          replacements(correctplace(j), 4) = multipl(i);
+          replacements(correctplace[j], 4) = multipl(i);
         } else if (convtype(i) == 1.0) {
-          replacements(correctplace(j), 5) = multipl(i);
+          replacements(correctplace[j], 5) = multipl(i);
         } else if (convtype(i) == 2.0) {
-          replacements(correctplace(j), 6) = multipl(i);
+          replacements(correctplace[j], 6) = multipl(i);
         }
       }
     }

@@ -1,6 +1,8 @@
 // [[Rcpp::depends(RcppArmadillo)]]
 #define BOOST_DISABLE_ASSERTS
 
+#include <limits>
+#include <memory>
 #include <RcppArmadilloExtensions/sample.h>
 #include <boost/math/special_functions/gamma.hpp>
 #include <boost/math/special_functions/beta.hpp>
@@ -16468,6 +16470,134 @@ List elas3sp_hlefko(const arma::sp_mat& Amat, const DataFrame& ahstages, const
   return output;
 }
 
+// Read-only access to a list of dense R matrices, without copying them. Used in
+// projections, where the same matrices are needed at many time steps.
+class DenseMats {
+  std::vector<NumericMatrix> held_mats; // Protects the matrices within R
+  std::vector<arma::mat> all_mats;
+  
+public:
+  DenseMats() {}
+  
+  explicit DenseMats(const List& core_list) {
+    int mat_num = static_cast<int>(core_list.length());
+    held_mats.reserve(mat_num);
+    all_mats.reserve(mat_num);
+    
+    for (int i = 0; i < mat_num; i++) {
+      held_mats.push_back(as<NumericMatrix>(core_list(i)));
+      all_mats.emplace_back(held_mats[i].begin(), held_mats[i].nrow(),
+        held_mats[i].ncol(), false, true);
+    }
+  }
+  
+  const arma::mat& operator()(const arma::uword i) const {return all_mats[i];}
+  
+  std::vector<arma::sp_mat> sparse() const {
+    std::vector<arma::sp_mat> output;
+    output.reserve(all_mats.size());
+    for (const arma::mat& current_mat : all_mats) output.emplace_back(current_mat);
+    return output;
+  }
+};
+
+// Converts a list of sparse R matrices once, for use at many time steps
+std::vector<arma::sp_mat> sparse_mat_vector(const List& core_list) {
+  std::vector<arma::sp_mat> output;
+  int mat_num = static_cast<int>(core_list.length());
+  output.reserve(mat_num);
+  for (int i = 0; i < mat_num; i++) output.push_back(as<arma::sp_mat>(core_list(i)));
+  return output;
+}
+
+// Adds a replicate projection to those before it. All replicates have the same
+// dimensions, so memory is only allocated once.
+void add_projection(arma::mat& projection, const arma::mat& nextproj,
+  const int rep, const int nreps) {
+  
+  const arma::uword rep_rows = nextproj.n_rows;
+  if (rep == 1) {
+    arma::mat all_reps(rep_rows * nreps, nextproj.n_cols, fill::zeros);
+    all_reps.head_rows(rep_rows) = projection;
+    projection = std::move(all_reps);
+  }
+  projection.rows(rep * rep_rows, (rep + 1) * rep_rows - 1) = nextproj;
+}
+
+// Labels of the trials run by function projection3(): one per pop-patch, followed
+// by one per population if there are several pop-patches
+void projection_labels(StringVector& pop_labels, StringVector& patch_labels,
+  const StringVector& poporder, const StringVector& patchorder,
+  const IntegerVector& popc, const IntegerVector& poppatchc) {
+  
+  int num_pops = max(popc) + 1;
+  int num_poppatches = max(poppatchc) + 1;
+  int num_trials = num_poppatches + ((num_poppatches > 1) ? num_pops : 0);
+  
+  StringVector new_pops(num_trials);
+  StringVector new_patches(num_trials);
+  
+  for (int i = 0; i < static_cast<int>(poporder.length()); i++) {
+    new_pops(poppatchc(i)) = poporder(i);
+    new_patches(poppatchc(i)) = patchorder(i);
+    
+    if (num_poppatches > 1) {
+      new_pops(num_poppatches + popc(i)) = poporder(i);
+      new_patches(num_poppatches + popc(i)) = "0";
+    }
+  }
+  pop_labels = new_pops;
+  patch_labels = new_patches;
+}
+
+// Density dependence terms, indexed to the elements of the projection matrix
+struct DensityTerms {
+  arma::uvec index321;
+  arma::uvec index_col;
+  arma::uvec index_s3;
+  arma::uvec style;
+  arma::vec alpha;
+  arma::vec beta;
+  arma::vec gamma;
+  arma::uvec delay;
+  arma::uvec type;
+  int n_elems {0};
+  
+  DensityTerms(const DataFrame& dens_input, const DataFrame& hstages,
+    const DataFrame& stageframe, const double exp_tol, const bool historical,
+    const Nullable<DataFrame>& agestages) {
+    
+    List dens_index;
+    LefkoUtils::density_prep(dens_index, style, alpha, beta, gamma, dens_input,
+      hstages, stageframe, exp_tol, historical, agestages);
+    
+    index321 = as<arma::uvec>(dens_index["index321"]);
+    index_col = as<arma::uvec>(dens_index(1));
+    index_s3 = as<arma::uvec>(dens_index(0));
+    delay = as<arma::uvec>(dens_input["time_delay"]);
+    type = as<arma::uvec>(dens_input["type"]);
+    n_elems = static_cast<int>(index321.n_elem);
+  }
+};
+
+// Exponential term of the Ricker function, only calculated again if beta or
+// population size have changed since the last element
+class RickerTerm {
+  double last_beta {NA_REAL};
+  double last_size {NA_REAL};
+  double value {1.0};
+  
+public:
+  double operator()(const double beta, const double pop_size) {
+    if (beta != last_beta || pop_size != last_size) {
+      value = exp((-1 * beta) * pop_size);
+      last_beta = beta;
+      last_size = pop_size;
+    }
+    return value;
+  }
+};
+
 //' Core Time-based Population Matrix Projection Function
 //' 
 //' Function \code{proj3()} runs the matrix projections used in other functions
@@ -16515,8 +16645,6 @@ arma::mat proj3(const arma::vec& start_vec, const List& core_list,
   int theclairvoyant = static_cast<int>(mat_order.n_elem);
   arma::vec theseventhson;
   arma::rowvec theseventhgrandson;
-  arma::mat theprophecy;
-  arma::mat thesecondprophecy;
   
   arma::mat popproj(nostages, (theclairvoyant + 1), fill::zeros); // Population vector
   arma::mat wpopproj(nostages, (theclairvoyant + 1), fill::zeros); // Population w vector
@@ -16527,10 +16655,12 @@ arma::mat proj3(const arma::vec& start_vec, const List& core_list,
   theseventhgrandson = start_vec.as_row();
   arma::mat finaloutput;
   
+  const DenseMats core_mats(core_list);
+  
   // Check if matrix is large and sparse
   if (sparse_auto) {
-    int test_elems = static_cast<int>(as<arma::mat>(core_list(0)).n_elem);
-    arma::uvec nonzero_elems = find(as<arma::mat>(core_list(0)));
+    int test_elems = static_cast<int>(core_mats(0).n_elem);
+    arma::uvec nonzero_elems = find(core_mats(0));
     int all_nonzeros = static_cast<int>(nonzero_elems.n_elem);
     double sparse_check = static_cast<double>(all_nonzeros) /
       static_cast<double>(test_elems);
@@ -16552,7 +16682,7 @@ arma::mat proj3(const arma::vec& start_vec, const List& core_list,
     for (int i = 0; i < theclairvoyant; i++) {
       if (i % 50 == 0) Rcpp::checkUserInterrupt();
       
-      theprophecy = as<arma::mat>(core_list[(mat_order(i))]);
+      const arma::mat& theprophecy = core_mats(mat_order(i));
       
       theseventhson = theprophecy * theseventhson;
       if (integeronly) {
@@ -16569,7 +16699,7 @@ arma::mat proj3(const arma::vec& start_vec, const List& core_list,
       
       if (!growthonly) {
         wpopproj.col(i+1) = popproj.col(i+1) / Rvecmat(i+1);
-        thesecondprophecy = as<arma::mat>(core_list[(mat_order(theclairvoyant - (i+1)))]);
+        const arma::mat& thesecondprophecy = core_mats(mat_order(theclairvoyant - (i+1)));
         theseventhgrandson = theseventhgrandson * thesecondprophecy;
         
         double seventhgrandsum = sum(theseventhgrandson);
@@ -16581,41 +16711,28 @@ arma::mat proj3(const arma::vec& start_vec, const List& core_list,
     
   } else {
     // Sparse matrix projection
-    arma::sp_mat sparse_seventhson = arma::sp_mat(theseventhson);
-    
-    int matlist_length = static_cast<int>(core_list.size());
-    arma::mat first_mat;
-    arma::sp_mat new_sparse;
-    Rcpp::List sparse_list (matlist_length);
-    
-    for (int i = 0; i < matlist_length; i++) {
-      first_mat = as<arma::mat>(core_list(i));
-      new_sparse = arma::sp_mat(first_mat);
-      sparse_list(i) = new_sparse;
-    }
-    arma::sp_mat sparse_prophecy;
-    arma::sp_mat sparse_secondprophecy;
+    const std::vector<arma::sp_mat> sparse_mats = core_mats.sparse();
     
     for (int i = 0; i < theclairvoyant; i++) {
       if (i % 50 == 0) Rcpp::checkUserInterrupt();
       
-      sparse_prophecy = as<arma::sp_mat>(sparse_list[(mat_order(i))]);
-      sparse_seventhson = sparse_prophecy * sparse_seventhson;
+      const arma::sp_mat& sparse_prophecy = sparse_mats[mat_order(i)];
+      theseventhson = sparse_prophecy * theseventhson;
       if (integeronly) {
-        sparse_seventhson = floor(sparse_seventhson);
+        theseventhson = floor(theseventhson);
       }
-      popproj.col(i+1) = arma::vec(arma::mat(sparse_seventhson));
+      popproj.col(i+1) = theseventhson;
       Rvecmat(i+1) = sum(popproj.col(i+1));
       
       if (Rvecmat(i+1) <= 0.0) break;
       
       if (standardize) {
-        sparse_seventhson = sparse_seventhson / sum(popproj.col(i+1));
+        theseventhson = theseventhson / sum(popproj.col(i+1));
       }
       
       if (!growthonly) {
         wpopproj.col(i+1) = popproj.col(i+1) / Rvecmat(i+1);
-        sparse_secondprophecy = as<arma::sp_mat>(sparse_list[(mat_order(theclairvoyant - (i+1)))]);
+        const arma::sp_mat& sparse_secondprophecy = sparse_mats[mat_order(theclairvoyant - (i+1))];
         theseventhgrandson = theseventhgrandson * sparse_secondprophecy;
         
         double seventhgrandsum = sum(theseventhgrandson);
@@ -16680,8 +16797,6 @@ arma::mat proj3sp(const arma::vec& start_vec, const List& core_list,
   int theclairvoyant = static_cast<int>(mat_order.n_elem);
   arma::vec theseventhson;
   arma::rowvec theseventhgrandson;
-  arma::mat theprophecy;
-  arma::mat thesecondprophecy;
   
   arma::mat popproj(nostages, (theclairvoyant + 1), fill::zeros); // Population vector
   arma::mat wpopproj(nostages, (theclairvoyant + 1), fill::zeros); // Population w vector
@@ -16690,7 +16805,6 @@ arma::mat proj3sp(const arma::vec& start_vec, const List& core_list,
   
   theseventhson = start_vec;
   theseventhgrandson = start_vec.as_row();
-  arma::sp_mat sparse_seventhson = arma::sp_mat(theseventhson);
   arma::mat finaloutput;
   
   // Now the projection
@@ -16702,29 +16816,28 @@ arma::mat proj3sp(const arma::vec& start_vec, const List& core_list,
   }
   
   // Sparse matrix projection
-  arma::sp_mat sparse_prophecy;
-  arma::sp_mat sparse_secondprophecy;
+  const std::vector<arma::sp_mat> sparse_mats = sparse_mat_vector(core_list);
     
   for (int i = 0; i < theclairvoyant; i++) {
     if (i % 50 == 0) Rcpp::checkUserInterrupt();
     
-    sparse_prophecy = as<arma::sp_mat>(core_list[(mat_order(i))]);
-    sparse_seventhson = sparse_prophecy * sparse_seventhson;
+    const arma::sp_mat& sparse_prophecy = sparse_mats[mat_order(i)];
+    theseventhson = sparse_prophecy * theseventhson;
     if (integeronly) {
-      sparse_seventhson = floor(sparse_seventhson);
+      theseventhson = floor(theseventhson);
     }
-    popproj.col(i+1) = arma::vec(arma::mat(sparse_seventhson));
+    popproj.col(i+1) = theseventhson;
     Rvecmat(i+1) = sum(popproj.col(i+1));
     
     if (Rvecmat(i+1) <= 0.0) break;
     
     if (standardize) {
-      sparse_seventhson = sparse_seventhson / sum(popproj.col(i+1));
+      theseventhson = theseventhson / sum(popproj.col(i+1));
     }
     
     if (!growthonly) {
       wpopproj.col(i+1) = popproj.col(i+1) / Rvecmat(i+1);
-      sparse_secondprophecy = as<arma::sp_mat>(core_list[(mat_order(theclairvoyant - (i+1)))]);
+      const arma::sp_mat& sparse_secondprophecy = sparse_mats[mat_order(theclairvoyant - (i+1))];
       theseventhgrandson = theseventhgrandson * sparse_secondprophecy;
       
       double seventhgrandsum = sum(theseventhgrandson);
@@ -16847,26 +16960,9 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
   arma::vec theseventhson;
   arma::rowvec theseventhgrandson;
   
-  arma::mat theprophecy;
-  arma::mat thesecondprophecy;
-  arma::sp_mat theprophecy_sp;
-  arma::sp_mat thesecondprophecy_sp;
-  
-  // Density dependence
-  List dens_input_list;
-  DataFrame dens_input;
-  List dens_index;
-  
-  arma::uvec dyn_index321;
-  arma::uvec dyn_index_col;
-  arma::uvec dyn_index_s3;
-  arma::uvec dyn_style;
-  arma::vec dyn_alpha;
-  arma::vec dyn_beta;
-  arma::vec dyn_gamma;
-  arma::uvec dyn_delay;
-  arma::uvec dyn_type;
-  int n_dyn_elems {0};
+  // Density dependence, with one set of terms per matrix if density is a list of
+  // several data frames, and otherwise a single set used with all matrices
+  std::vector<std::unique_ptr<DensityTerms>> all_dens_terms(std::max(dens_list_length, 1));
   
   DataFrame equivalence_frame;
   NumericVector equivalence_vec;
@@ -16874,33 +16970,18 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
   
   //Rcout << "proj3dens B" << endl;
   
-  if (dens_list_length == 0) {
-    dens_input = as<DataFrame>(dens_RO);
-    LefkoUtils::density_prep(dens_index, dyn_style, dyn_alpha, dyn_beta,
-      dyn_gamma, dens_input, hstages, stageframe, exp_tol, historical, agestages);
+  auto find_density_terms = [&](const int current_mat) -> const DensityTerms& {
+    const int term_index = (dens_list_length > 1) ? current_mat : 0;
+    std::unique_ptr<DensityTerms>& found_terms = all_dens_terms.at(term_index);
     
-    dyn_index321 = as<arma::uvec>(dens_index["index321"]);
-    dyn_index_col = as<arma::uvec>(dens_index(1));
-    dyn_index_s3 = as<arma::uvec>(dens_index(0));
-    dyn_delay = as<arma::uvec>(dens_input["time_delay"]);
-    dyn_type = as<arma::uvec>(dens_input["type"]);
-    n_dyn_elems = static_cast<int>(dyn_index321.n_elem);
-    
-  } else if (dens_list_length == 1){
-    dens_input_list = as<List>(dens_RO);
-    dens_input = as<DataFrame>(dens_input_list(0));
-    LefkoUtils::density_prep(dens_index, dyn_style, dyn_alpha, dyn_beta,
-      dyn_gamma, dens_input, hstages, stageframe, exp_tol, historical, agestages);
-    
-    dyn_index321 = as<arma::uvec>(dens_index["index321"]);
-    dyn_index_col = as<arma::uvec>(dens_index(1));
-    dyn_index_s3 = as<arma::uvec>(dens_index(0));
-    dyn_delay = as<arma::uvec>(dens_input["time_delay"]);
-    dyn_type = as<arma::uvec>(dens_input["type"]);
-    n_dyn_elems = static_cast<int>(dyn_index321.n_elem);
-  } else {
-    dens_input_list = as<List>(dens_RO);
-  }
+    if (!found_terms) {
+      DataFrame dens_input = (dens_list_length == 0) ? as<DataFrame>(dens_RO) :
+        as<DataFrame>(as<List>(dens_RO)(term_index));
+      found_terms.reset(new DensityTerms(dens_input, hstages, stageframe,
+        exp_tol, historical, agestages));
+    }
+    return *found_terms;
+  };
   
   //Rcout << "proj3dens C" << endl;
   
@@ -16930,10 +17011,16 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
   
   //Rcout << "proj3dens E" << endl;
   
+  // Core matrices are only converted once. The versions altered by density
+  // dependence are kept, and are returned to their original values after use.
+  int matlist_length = static_cast<int>(core_list.length());
+  DenseMats core_mats;
+  if (!sparse_input) core_mats = DenseMats(core_list);
+  
   // Check if matrix is large and sparse
   if (sparse_auto && !sparse_input) {
-    int test_elems = static_cast<int>(as<arma::mat>(core_list(0)).n_elem);
-    arma::uvec nonzero_elems = find(as<arma::mat>(core_list(0)));
+    int test_elems = static_cast<int>(core_mats(0).n_elem);
+    arma::uvec nonzero_elems = find(core_mats(0));
     int all_nonzeros = static_cast<int>(nonzero_elems.n_elem);
     double sparse_check = static_cast<double>(all_nonzeros) /
       static_cast<double>(test_elems);
@@ -16950,6 +17037,7 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
   }
   
   double changing_element {0.0};
+  RickerTerm ricker;
   
   // Column sums of survival transitions, for substoch = 2. Fecundity is excluded
   // whenever survival-transition matrices are available.
@@ -16972,23 +17060,17 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
   if (sparse_switch == 0 && !sparse_input) {
     
     // Dense matrix projection
+    std::vector<arma::mat> used_mats(matlist_length);
     for (int i = 0; i < theclairvoyant; i++) {
       if (i % 50 == 0) Rcpp::checkUserInterrupt();
       
-      theprophecy = as<arma::mat>(core_list[(mat_order(i))]);
+      const int current_mat = static_cast<int>(mat_order(i));
+      const DensityTerms& dens = find_density_terms(current_mat);
+      const int n_dyn_elems = dens.n_elems;
       
-      if (dens_list_length > 1){
-        dens_input = as<DataFrame>(dens_input_list((mat_order(i))));
-        LefkoUtils::density_prep(dens_index, dyn_style, dyn_alpha, dyn_beta,
-          dyn_gamma, dens_input, hstages, stageframe, exp_tol, historical, agestages);
-        
-        dyn_index321 = as<arma::uvec>(dens_index["index321"]);
-        dyn_index_col = as<arma::uvec>(dens_index(1));
-        dyn_index_s3 = as<arma::uvec>(dens_index(0));
-        dyn_delay = as<arma::uvec>(dens_input["time_delay"]);
-        dyn_type = as<arma::uvec>(dens_input["type"]);
-        n_dyn_elems = static_cast<int>(dyn_index321.n_elem);
-      }
+      const arma::mat& core_mat = core_mats(current_mat);
+      if (used_mats[current_mat].is_empty()) used_mats[current_mat] = core_mat;
+      arma::mat& theprophecy = used_mats[current_mat];
       
       if (eq_list_length > 1) {
         List stage_weights_list = as<List>(stage_weights);
@@ -16999,9 +17081,9 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
       }
       
       bool additive_limit_enforced {false};
+      int last_time_delay {-1};
       
       if (substoch == 2) {
-        int current_mat = static_cast<int>(mat_order(i));
         if (current_mat != surv_sums_mat) {
           base_surv_sums = positive_col_sums(surv_mats_used ?
             as<RObject>(surv_mats(current_mat)) : as<RObject>(core_list(current_mat)));
@@ -17011,52 +17093,55 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
       }
       
       for (int j = 0; j < n_dyn_elems; j++) { // Density dependence
-        time_delay = dyn_delay(j);
+        time_delay = dens.delay(j);
         if (time_delay > 0) time_delay = time_delay - 1;
         
         if (i >= time_delay) {
-          arma::vec base_popprojcol = popproj.col(i - time_delay);
-          if (eq_vec_length > 1) base_popprojcol = base_popprojcol % equivalence_vec_arma;
-          
-          pop_size = sum(base_popprojcol);
-          
-          if (dyn_style(j) == 1) { // Ricker
-            changing_element = theprophecy(dyn_index321(j)) * 
-              dyn_alpha(j) * exp((-1*dyn_beta(j)) * pop_size); // Fi*ALPHA*exp(-BETA*n)
+          if (time_delay != last_time_delay) {
+            arma::vec base_popprojcol = popproj.col(i - time_delay);
+            if (eq_vec_length > 1) base_popprojcol = base_popprojcol % equivalence_vec_arma;
             
-          } else if (dyn_style(j) == 2) { // Beverton-Holt
-            changing_element = theprophecy(dyn_index321(j)) * 
-              dyn_alpha(j) / (1 + dyn_beta(j) * pop_size); // Fi*ALPHA/(1+BETA*n)
-            
-          } else if (dyn_style(j) == 3) { // Usher function
-            changing_element = theprophecy(dyn_index321(j)) * 
-              (1 / (1 + exp(dyn_alpha(j) * pop_size + dyn_beta(j)))); // Fi*(1 / (1 + exp(alpha*N+b)))
-            
-          } else if (dyn_style(j) == 4) { // Logistic function
-            double used_popsize = pop_size;
-            if (dyn_beta(j) > 0.0 && pop_size > dyn_alpha(j)) {
-              used_popsize = dyn_alpha(j);
-            }
-            changing_element = theprophecy(dyn_index321(j)) * 
-              (1 - used_popsize / dyn_alpha(j)); // Fi*(1 - ALPHA/n)
-          } else if (dyn_style(j) == 5) { // Additive limit function
-            additive_limit_enforced = true;
-            
-            changing_element = theprophecy(dyn_index321(j)); // K + (beta * N) // but note that if the result is N > K, then stage3 will be reduced
-          } else if (dyn_style(j) == 6) {
-            additive_limit_enforced = true;
-            
-            changing_element = theprophecy(dyn_index321(j));
+            pop_size = sum(base_popprojcol);
+            last_time_delay = time_delay;
           }
           
-          if (substoch == 1 && dyn_type(j) == 1) {
+          if (dens.style(j) == 1) { // Ricker
+            changing_element = theprophecy(dens.index321(j)) * 
+              dens.alpha(j) * ricker(dens.beta(j), pop_size); // Fi*ALPHA*exp(-BETA*n)
+            
+          } else if (dens.style(j) == 2) { // Beverton-Holt
+            changing_element = theprophecy(dens.index321(j)) * 
+              dens.alpha(j) / (1 + dens.beta(j) * pop_size); // Fi*ALPHA/(1+BETA*n)
+            
+          } else if (dens.style(j) == 3) { // Usher function
+            changing_element = theprophecy(dens.index321(j)) * 
+              (1 / (1 + exp(dens.alpha(j) * pop_size + dens.beta(j)))); // Fi*(1 / (1 + exp(alpha*N+b)))
+            
+          } else if (dens.style(j) == 4) { // Logistic function
+            double used_popsize = pop_size;
+            if (dens.beta(j) > 0.0 && pop_size > dens.alpha(j)) {
+              used_popsize = dens.alpha(j);
+            }
+            changing_element = theprophecy(dens.index321(j)) * 
+              (1 - used_popsize / dens.alpha(j)); // Fi*(1 - ALPHA/n)
+          } else if (dens.style(j) == 5) { // Additive limit function
+            additive_limit_enforced = true;
+            
+            changing_element = theprophecy(dens.index321(j)); // K + (beta * N) // but note that if the result is N > K, then stage3 will be reduced
+          } else if (dens.style(j) == 6) {
+            additive_limit_enforced = true;
+            
+            changing_element = theprophecy(dens.index321(j));
+          }
+          
+          if (substoch == 1 && dens.type(j) == 1) {
             if (changing_element > 1.0) {
               changing_element = 1.0;
             } else if (changing_element < 0.0) {
               changing_element = 0.0;
             }
-          } else if (substoch == 2 && dyn_type(j) == 1) {
-            double other_survival = surv_sums(dyn_index_col(j)) - theprophecy(dyn_index321(j));
+          } else if (substoch == 2 && dens.type(j) == 1) {
+            double other_survival = surv_sums(dens.index_col(j)) - theprophecy(dens.index321(j));
             if (other_survival < 0.0) other_survival = 0.0;
             double barnyard_antics = other_survival + changing_element;
             
@@ -17071,21 +17156,21 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
             } else if (changing_element < 0.0) {
               changing_element = 0.0;
             }
-           surv_sums(dyn_index_col(j)) = other_survival + changing_element;
-          } else if (substoch > 0 && dyn_type(j) == 2) {
+           surv_sums(dens.index_col(j)) = other_survival + changing_element;
+          } else if (substoch > 0 && dens.type(j) == 2) {
             if (changing_element < 0.0) {
               changing_element = 0.0;
             }
           }
-          theprophecy(dyn_index321(j)) = changing_element;
+          theprophecy(dens.index321(j)) = changing_element;
           
           if (allow_warnings) {
-            if (dyn_type(j) == 1 && theprophecy(dyn_index321(j)) > 1.0 && !warn_trigger_1) {
+            if (dens.type(j) == 1 && theprophecy(dens.index321(j)) > 1.0 && !warn_trigger_1) {
               warn_trigger_1 = true;
               Rf_warningcall(R_NilValue,
                 "Some probabilities with value > 1.0 produced during density adjustment.");
               
-            } else if (theprophecy(dyn_index321(j)) < 0.0 && !warn_trigger_neg) {
+            } else if (theprophecy(dens.index321(j)) < 0.0 && !warn_trigger_neg) {
               warn_trigger_neg = true;
               Rf_warningcall(R_NilValue,
                 "Some matrix elements with value < 0.0 produced during density adjustment.");
@@ -17094,25 +17179,30 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
         }
       }
       theseventhson = theprophecy * theseventhson;
+      
+      for (int j = 0; j < n_dyn_elems; j++) { // Original values
+        theprophecy(dens.index321(j)) = core_mat(dens.index321(j));
+      }
+      
       if (integeronly) {
         theseventhson = floor(theseventhson);
       }
       
       if (additive_limit_enforced) {
         for (int j = 0; j < n_dyn_elems; j++) { // Density dependence
-          double current_alpha = dyn_alpha(j);
-          double current_beta = dyn_beta(j);
-          double current_gamma = dyn_gamma(j);
+          double current_alpha = dens.alpha(j);
+          double current_beta = dens.beta(j);
+          double current_gamma = dens.gamma(j);
           double Nsum = sum(theseventhson);
           double K_limit = current_alpha;
-          unsigned int current_stage = dyn_index_s3(j);
+          unsigned int current_stage = dens.index_s3(j);
           double current_stage_inds = theseventhson(current_stage);
           double NK_diff = Nsum - current_stage_inds;
           double max_limit = K_limit - NK_diff;
           
-          if (dyn_style(j) == 5) { // Additive limit function
+          if (dens.style(j) == 5) { // Additive limit function
             //Rcout << "Found additive limit function" << endl;
-            //double current_s3_total = theseventhson(dyn_index_s3(j));
+            //double current_s3_total = theseventhson(dens.index_s3(j));
             //double current_total_nots3 = accu(theseventhson) - current_s3_total;
             
             double proposed_s3_total = current_beta * (current_alpha - pop_size);
@@ -17123,7 +17213,7 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
             }
             theseventhson(current_stage) = proposed_s3_total;
             
-          } else if (dyn_style(j) == 6) {
+          } else if (dens.style(j) == 6) {
             double proposed_s3_total = current_stage_inds;
             if (proposed_s3_total < current_gamma) {
               proposed_s3_total = current_gamma;
@@ -17142,7 +17232,7 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
       
       if (!growthonly) {
         wpopproj.col(i+1) = popproj.col(i+1) / Rvecmat(i+1);
-        thesecondprophecy = as<arma::mat>(core_list[(mat_order(theclairvoyant - (i+1)))]);
+        const arma::mat& thesecondprophecy = core_mats(mat_order(theclairvoyant - (i+1)));
         theseventhgrandson = theseventhgrandson * thesecondprophecy;
         
         double seventhgrandsum = sum(theseventhgrandson);
@@ -17154,44 +17244,21 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
     
   } else {
     // Sparse matrix projection
-    arma::sp_mat sparse_seventhson = arma::sp_mat(theseventhson);
-    int matlist_length = static_cast<int>(core_list.size());
-    Rcpp::List sparse_list(matlist_length);
+    const std::vector<arma::sp_mat> sparse_mats = sparse_input ?
+      sparse_mat_vector(core_list) : core_mats.sparse();
+    std::vector<arma::sp_mat> used_mats(matlist_length);
     
-    if (!sparse_input) {
-      arma::mat first_mat = core_list(0);
-      arma::sp_mat new_sparse = arma::sp_mat(first_mat);
-      sparse_list(0) = new_sparse;
-      
-      if(matlist_length > 1) {
-        for (int i = 1; i < matlist_length; i++) {
-          first_mat = as<arma::mat>(core_list(i));
-          new_sparse = arma::sp_mat(first_mat);
-          sparse_list(i) = new_sparse;
-        }
-      }
-    } else sparse_list = core_list;
-    
-    arma::sp_mat sparse_prophecy;
-    arma::sp_mat sparse_secondprophecy;
+    // Positions of density dependent elements within the values of each matrix.
+    // Elements equal to 0 are not held in sparse matrices, and stay at 0.
+    std::vector<std::vector<arma::uword>> all_positions(matlist_length);
+    const arma::uword not_held = std::numeric_limits<arma::uword>::max();
     
     for (int i = 0; i < theclairvoyant; i++) {
       if (i % 50 == 0) Rcpp::checkUserInterrupt();
       
-      sparse_prophecy = as<arma::sp_mat>(sparse_list[(mat_order(i))]);
-      
-      if (dens_list_length > 1){
-        dens_input = as<DataFrame>(dens_input_list((mat_order(i))));
-        LefkoUtils::density_prep(dens_index, dyn_style, dyn_alpha, dyn_beta,
-          dyn_gamma, dens_input, hstages, stageframe, exp_tol, historical, agestages);
-        
-        dyn_index321 = as<arma::uvec>(dens_index["index321"]);
-        dyn_index_col = as<arma::uvec>(dens_index(1));
-        dyn_index_s3 = as<arma::uvec>(dens_index(0));
-        dyn_delay = as<arma::uvec>(dens_input["time_delay"]);
-        dyn_type = as<arma::uvec>(dens_input["type"]);
-        n_dyn_elems = static_cast<int>(dyn_index321.n_elem);
-      }
+      const int current_mat = static_cast<int>(mat_order(i));
+      const DensityTerms& dens = find_density_terms(current_mat);
+      const int n_dyn_elems = dens.n_elems;
       
       if (eq_list_length > 1) {
         List stage_weights_list = as<List>(stage_weights);
@@ -17204,7 +17271,6 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
       bool additive_limit_enforced {false};
       
      if (substoch == 2) {
-        int current_mat = static_cast<int>(mat_order(i));
         if (current_mat != surv_sums_mat) {
           base_surv_sums = positive_col_sums(surv_mats_used ?
             as<RObject>(surv_mats(current_mat)) : as<RObject>(core_list(current_mat)));
@@ -17215,15 +17281,31 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
       
       // Matrix elements are altered directly in compressed column format, because
       // repeated element access forces armadillo to rebuild the whole matrix
-      sparse_prophecy.sync();
-      const arma::uword sp_n_rows = sparse_prophecy.n_rows;
-      const arma::uword* sp_col_ptrs = sparse_prophecy.col_ptrs;
-      const arma::uword* sp_row_indices = sparse_prophecy.row_indices;
+      const arma::sp_mat& core_mat = sparse_mats[current_mat];
+      arma::sp_mat& sparse_prophecy = used_mats[current_mat];
+      std::vector<arma::uword>& positions = all_positions[current_mat];
+      
+      if (sparse_prophecy.n_elem == 0) { // First use of this matrix
+        sparse_prophecy = core_mat;
+        positions.assign(n_dyn_elems, not_held);
+        
+        for (int j = 0; j < n_dyn_elems; j++) {
+          const arma::uword elem_col = dens.index321(j) / core_mat.n_rows;
+          const arma::uword elem_row = dens.index321(j) % core_mat.n_rows;
+          const arma::uword* col_start = core_mat.row_indices + core_mat.col_ptrs[elem_col];
+          const arma::uword* col_end = core_mat.row_indices + core_mat.col_ptrs[elem_col + 1];
+          const arma::uword* found_elem = std::lower_bound(col_start, col_end, elem_row);
+          
+          if (found_elem != col_end && *found_elem == elem_row) {
+            positions[j] = found_elem - core_mat.row_indices;
+          }
+        }
+      }
       double* sp_values = arma::access::rwp(sparse_prophecy.values);
       int last_time_delay {-1};
       
       for (int j = 0; j < n_dyn_elems; j++) { // Density dependence
-        time_delay = dyn_delay(j);
+        time_delay = dens.delay(j);
         if (time_delay > 0) time_delay = time_delay - 1;
         
         if (i >= time_delay) {
@@ -17235,53 +17317,47 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
             last_time_delay = time_delay;
           }
           
-          const arma::uword elem_col = dyn_index321(j) / sp_n_rows;
-          const arma::uword elem_row = dyn_index321(j) % sp_n_rows;
-          const arma::uword* col_start = sp_row_indices + sp_col_ptrs[elem_col];
-          const arma::uword* col_end = sp_row_indices + sp_col_ptrs[elem_col + 1];
-          const arma::uword* found_elem = std::lower_bound(col_start, col_end, elem_row);
-          
-          const bool elem_exists = (found_elem != col_end && *found_elem == elem_row);
-          const arma::uword elem_pos = found_elem - sp_row_indices;
+          const arma::uword elem_pos = positions[j];
+          const bool elem_exists = (elem_pos != not_held);
           const double current_element = elem_exists ? sp_values[elem_pos] : 0.0;
           
-          if (dyn_style(j) == 1) { // Ricker
+          if (dens.style(j) == 1) { // Ricker
             changing_element = current_element * 
-              dyn_alpha(j) * exp((-1*dyn_beta(j)) * pop_size); // Fi*ALPHA*exp(-BETA*n)
+              dens.alpha(j) * ricker(dens.beta(j), pop_size); // Fi*ALPHA*exp(-BETA*n)
             
-          } else if (dyn_style(j) == 2) { // Beverton-Holt
+          } else if (dens.style(j) == 2) { // Beverton-Holt
             changing_element = current_element *  
-              dyn_alpha(j) / (1 + dyn_beta(j) * pop_size); // Fi*ALPHA/(1+BETA*n)
+              dens.alpha(j) / (1 + dens.beta(j) * pop_size); // Fi*ALPHA/(1+BETA*n)
             
-          } else if (dyn_style(j) == 3) { // Usher function
+          } else if (dens.style(j) == 3) { // Usher function
             changing_element = current_element * 
-              (1 / (1 + exp(dyn_alpha(j) * pop_size + dyn_beta(j)))); // Fi*(1 / (1 + exp(alpha*N+b)))
+              (1 / (1 + exp(dens.alpha(j) * pop_size + dens.beta(j)))); // Fi*(1 / (1 + exp(alpha*N+b)))
             
-          } else if (dyn_style(j) == 4) { // Logistic function
+          } else if (dens.style(j) == 4) { // Logistic function
             double used_popsize = pop_size;
-            if (dyn_beta(j) > 0.0 && pop_size > dyn_alpha(j)) {
-              used_popsize = dyn_alpha(j);
+            if (dens.beta(j) > 0.0 && pop_size > dens.alpha(j)) {
+              used_popsize = dens.alpha(j);
             }
             changing_element = current_element * 
-              (1 - used_popsize / dyn_alpha(j)); // Fi*(1 - ALPHA/n)
-          } else if (dyn_style(j) == 5) { // Additive limit function
+              (1 - used_popsize / dens.alpha(j)); // Fi*(1 - ALPHA/n)
+          } else if (dens.style(j) == 5) { // Additive limit function
             additive_limit_enforced = true;
             
             changing_element = current_element; // K + (beta * N) // but note that if the result is N > K, then stage3 will be reduced
-          } else if (dyn_style(j) == 6) {
+          } else if (dens.style(j) == 6) {
             additive_limit_enforced = true;
             
             changing_element = current_element;
           }
           
-          if (substoch == 1 && dyn_type(j) == 1) {
+          if (substoch == 1 && dens.type(j) == 1) {
             if (changing_element > 1.0) {
               changing_element = 1.0;
             } else if (changing_element < 0.0) {
               changing_element = 0.0;
             }
-          } else if (substoch == 2 && dyn_type(j) == 1) {
-            double other_survival = surv_sums(dyn_index_col(j)) - current_element;
+          } else if (substoch == 2 && dens.type(j) == 1) {
+            double other_survival = surv_sums(dens.index_col(j)) - current_element;
             if (other_survival < 0.0) other_survival = 0.0;
             double barnyard_antics = other_survival + changing_element;
             
@@ -17296,8 +17372,8 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
             } else if (changing_element < 0.0) {
               changing_element = 0.0;
             }
-            surv_sums(dyn_index_col(j)) = other_survival + changing_element;
-          } else if (substoch > 0 && dyn_type(j) == 2) {
+            surv_sums(dens.index_col(j)) = other_survival + changing_element;
+          } else if (substoch > 0 && dens.type(j) == 2) {
             if (changing_element < 0.0) {
               changing_element = 0.0;
             }
@@ -17305,7 +17381,7 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
           if (elem_exists) sp_values[elem_pos] = changing_element;
           
           if (allow_warnings) {
-            if (dyn_type(j) == 1 && changing_element > 1.0 && !warn_trigger_1) {
+            if (dens.type(j) == 1 && changing_element > 1.0 && !warn_trigger_1) {
               warn_trigger_1 = true;
               Rf_warningcall(R_NilValue,
                 "Some probabilities with value > 1.0 produced during density adjustment.");
@@ -17319,26 +17395,30 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
         }
       }
       
-      sparse_seventhson = sparse_prophecy * sparse_seventhson;
+      theseventhson = sparse_prophecy * theseventhson;
+      
+      for (int j = 0; j < n_dyn_elems; j++) { // Original values
+        if (positions[j] != not_held) sp_values[positions[j]] = core_mat.values[positions[j]];
+      }
       if (integeronly) {
-        sparse_seventhson = floor(sparse_seventhson);
+        theseventhson = floor(theseventhson);
       }
       
       if (additive_limit_enforced) {
         for (int j = 0; j < n_dyn_elems; j++) { // Density dependence
-          double current_alpha = dyn_alpha(j);
-          double current_beta = dyn_beta(j);
-          double current_gamma = dyn_gamma(j);
-          double Nsum = accu(sparse_seventhson);
+          double current_alpha = dens.alpha(j);
+          double current_beta = dens.beta(j);
+          double current_gamma = dens.gamma(j);
+          double Nsum = sum(theseventhson);
           double K_limit = current_alpha;
-          unsigned int current_stage = dyn_index_s3(j);
-          double current_stage_inds = sparse_seventhson(current_stage);
+          unsigned int current_stage = dens.index_s3(j);
+          double current_stage_inds = theseventhson(current_stage);
           double NK_diff = Nsum - current_stage_inds;
           double max_limit = K_limit - NK_diff;
           
-          if (dyn_style(j) == 5) { // Additive limit function
+          if (dens.style(j) == 5) { // Additive limit function
             //Rcout << "Found additive limit function" << endl;
-            //double current_s3_total = theseventhson(dyn_index_s3(j));
+            //double current_s3_total = theseventhson(dens.index_s3(j));
             //double current_total_nots3 = accu(theseventhson) - current_s3_total;
             
             double proposed_s3_total = current_beta * (current_alpha - pop_size);
@@ -17347,28 +17427,28 @@ arma::mat proj3dens(const arma::vec& start_vec, const RObject& stage_weights,
             } else if (proposed_s3_total > max_limit && max_limit > current_gamma) {
               proposed_s3_total = max_limit;
             }
-            sparse_seventhson(current_stage) = proposed_s3_total;
+            theseventhson(current_stage) = proposed_s3_total;
             
-          } else if (dyn_style(j) == 6) {
+          } else if (dens.style(j) == 6) {
             double proposed_s3_total = current_stage_inds;
             if (proposed_s3_total < current_gamma) {
               proposed_s3_total = current_gamma;
             } else if (proposed_s3_total > max_limit && current_alpha > current_beta) {
               proposed_s3_total = max_limit;
             }
-            sparse_seventhson(current_stage) = proposed_s3_total;
+            theseventhson(current_stage) = proposed_s3_total;
           }
         }
       }
       
-      popproj.col(i+1) = arma::vec(arma::mat(sparse_seventhson));
+      popproj.col(i+1) = theseventhson;
       Rvecmat(i+1) = sum(popproj.col(i+1));
       
       if (Rvecmat(i+1) <= 0.0) break;
       
       if (!growthonly) {
         wpopproj.col(i+1) = popproj.col(i+1) / Rvecmat(i+1);
-        sparse_secondprophecy = as<arma::sp_mat>(sparse_list[(mat_order(theclairvoyant - (i+1)))]);
+        const arma::sp_mat& sparse_secondprophecy = sparse_mats[mat_order(theclairvoyant - (i+1))];
         theseventhgrandson = theseventhgrandson * sparse_secondprophecy;
         
         double seventhgrandsum = sum(theseventhgrandson);
@@ -17666,7 +17746,6 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
     StringVector uniqueyears = sort_unique(yearorder);
     IntegerVector popc = match(poporder, uniquepops) - 1;
     IntegerVector poppatchc = match(poppatch, uniquepoppatches) - 1;
-    IntegerVector year2c = match(yearorder, uniqueyears) - 1;
     int yl = uniqueyears.length();
     
     if (dens_list_length > 0) {
@@ -17748,67 +17827,24 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
     
     //Rcout << "projection3_single E" << endl;
     
-    arma::uvec armapopc = as<arma::uvec>(popc);
-    arma::uvec armapoppatchc = as<arma::uvec>(poppatchc);
-    arma::uvec armayear2c = as<arma::uvec>(year2c);
-    arma::uvec patchesinpop(loysize);
-    arma::uvec yearsinpatch(loysize);
-    patchesinpop.zeros();
-    yearsinpatch.zeros();
+    // Run simulation on all patch matrices, estimate all descriptive metrics. One
+    // trial is run per pop-patch, and one per population if several pop-patches
+    // exist. Mean matrices themselves are not needed.
+    StringVector mmpops_1;
+    StringVector mmpatches_1;
+    projection_labels(mmpops_1, mmpatches_1, poporder, patchorder, popc, poppatchc);
     
-    for (int i = 0; i < loysize; i++) {
-      arma::uvec animalhouse = find(armapopc == armapopc(i));
-      arma::uvec christmasvacation = armapoppatchc.elem(animalhouse);
-      arma::uvec summervacation = unique(christmasvacation);
-      int togaparty = static_cast<int>(summervacation.n_elem);
-      patchesinpop(i) = togaparty;
-      
-      arma::uvec ninebelowzero = find(armapoppatchc == armapoppatchc(i));
-      arma::uvec thedamned = armayear2c.elem(ninebelowzero);
-      arma::uvec motorhead = unique(thedamned);
-      int dexysmidnightrunners = static_cast<int>(motorhead.n_elem);
-      
-      yearsinpatch(i) = dexysmidnightrunners;
-    }
-    
-    DataFrame listofyears = DataFrame::create(Named("pop") = poporder,
-      _["patch"] = patchorder, _["year2"] = yearorder, _["poppatch"] = poppatch,
-      _["popc"] = popc, _["poppatchc"] = poppatchc, _["year2c"] = year2c, 
-      _["patchesinpop"] = patchesinpop, _["yearsinpatch"] = yearsinpatch);
-    
-    List mean_lefkomat;
-    
-    if (hstages.length() == 1) {
-      mean_lefkomat = geodiesel(listofyears, umats, fmats, agestages,
-        stageframe, 1, 1, matrix_input, sparse_switch);
-    } else {
-      mean_lefkomat = turbogeodiesel(listofyears, umats, fmats, hstages,
-        agestages, stageframe, 1, 1, matrix_input, sparse_switch);
-    }
-    
-    //Rcout << "projection3_single F" << endl;
-    
-    // Run simulation on all patch matrices, estimate all descriptive metrics
-    List meanamats = as<List>(mean_lefkomat["A"]);
-    List mmlabels = as<List>(mean_lefkomat["labels"]);
-    StringVector mmpops_1 = as<StringVector>(mmlabels["pop"]);
-    StringVector mmpatches_1 = as<StringVector>(mmlabels["patch"]);
-    
-    int meanmatsize {0};
     int meanmatrows {0};
     
     if (!sparse_input) {
-      arma::mat thechosenone = as<arma::mat>(meanamats(0));
-      meanmatsize = static_cast<int>(thechosenone.n_elem);
-      meanmatrows = static_cast<int>(thechosenone.n_rows);
+      meanmatrows = as<NumericMatrix>(amats(0)).nrow();
     } else {
-      arma::sp_mat thechosenone = as<arma::sp_mat>(meanamats(0));
-      meanmatsize = static_cast<int>(thechosenone.n_elem);
-      meanmatrows = static_cast<int>(thechosenone.n_rows);
+      IntegerVector mat_dims = as<S4>(amats(0)).slot("Dim");
+      meanmatrows = mat_dims(0);
     }
     
     arma::vec startvec;
-    int trials = meanamats.length();
+    int trials = static_cast<int>(mmpops_1.length());
     used_matsize = meanmatrows;
     
     arma::uvec ppcindex = as<arma::uvec>(poppatchc);
@@ -18074,7 +18110,7 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
               stageframe, dens_list_length, eq_list_length, exp_tol, format,
               used_matsize, historical, equiv_used, sparse_auto, sparse_switch,
               sparse_input, sub_warnings, agestages, umats);
-            projection = arma::join_cols(projection, nextproj);
+            add_projection(projection, nextproj, rep, nreps);
           }
         } else {
           if (rep == 0) {
@@ -18089,11 +18125,11 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
             if (!sparse_input) {
               arma::mat nextproj = proj3(startvec, amats, theprophecy,
                 standardize, growthonly, integeronly, sparse_auto, sparse_switch);
-              projection = arma::join_cols(projection, nextproj);
+              add_projection(projection, nextproj, rep, nreps);
             } else {
               arma::mat nextproj = proj3sp(startvec, amats, theprophecy,
                 standardize, growthonly, integeronly);
-              projection = arma::join_cols(projection, nextproj);
+              add_projection(projection, nextproj, rep, nreps);
             }
           }
         }
@@ -18138,33 +18174,17 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
           int crankybankynem = static_cast<int>(crankybanky.n_elem);
           
           if (!sparse_input) {
-            arma::mat crossmat(meanmatsize, crankybankynem, fill::zeros);
-            for (int j = 0; j < crankybankynem; j++) {
-              crossmat.col(j) = as<arma::vec>(amats(crankybanky(j)));
+            arma::mat happymedium(meanmatrows, meanmatrows, fill::zeros);
+            for (int k = 0; k < crankybankynem; k++) {
+              happymedium += as<arma::mat>(amats(crankybanky(k))) / crankybankynem;
             }
-            
-            arma::mat happymedium(meanmatsize, 1, fill::zeros);
-            for (int j = 0; j < meanmatsize; j++) {
-              for (int k = 0; k < crankybankynem; k++) {
-                happymedium(j, 0) = happymedium(j, 0) + crossmat(j, k) / crankybankynem;
-              }
-            }
-            happymedium.reshape(meanmatrows, meanmatrows);
             meanmatyearlist(j) = happymedium;
             
           } else {
-            arma::sp_mat crossmat(meanmatsize, crankybankynem);
-            for (int j = 0; j < crankybankynem; j++) {
-              crossmat.col(j) = vectorise(as<arma::sp_mat>(amats(crankybanky(j))));
+            arma::sp_mat happymedium(meanmatrows, meanmatrows);
+            for (int k = 0; k < crankybankynem; k++) {
+              happymedium += as<arma::sp_mat>(amats(crankybanky(k))) / crankybankynem;
             }
-            
-            arma::sp_mat happymedium(meanmatsize, 1);
-            for (int j = 0; j < meanmatsize; j++) {
-              for (int k = 0; k < crankybankynem; k++) {
-                happymedium(j, 0) = happymedium(j, 0) + crossmat(j, k) / crankybankynem;
-              }
-            }
-            happymedium.reshape(meanmatrows, meanmatrows);
             meanmatyearlist(j) = happymedium;
           }
           
@@ -18232,7 +18252,7 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
                 dens_RO, hstages, stageframe, dens_list_length, eq_list_length,
                 exp_tol, format, used_matsize, historical, equiv_used,
                 sparse_auto, sparse_switch, sparse_input, sub_warnings, agestages, meanumatyearlist);
-              projection = arma::join_cols(projection, nextproj);
+              add_projection(projection, nextproj, rep, nreps);
             }
           } else {
             if (rep == 0) {
@@ -18247,11 +18267,11 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
               if (!sparse_input) {
                 arma::mat nextproj = proj3(startvec, meanmatyearlist, theprophecy,
                   standardize, growthonly, integeronly, sparse_auto, sparse_switch);
-                projection = arma::join_cols(projection, nextproj);
+                add_projection(projection, nextproj, rep, nreps);
               } else {
                 arma::mat nextproj = proj3sp(startvec, meanmatyearlist, theprophecy,
                   standardize, growthonly, integeronly);
-                projection = arma::join_cols(projection, nextproj);
+                add_projection(projection, nextproj, rep, nreps);
               }
             }
           }
@@ -18627,7 +18647,7 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
             stageframe, dens_list_length, eq_list_length, exp_tol, format,
             used_matsize, historical, equiv_used, sparse_auto, sparse_switch,
             sparse_input, sub_warnings);
-          projection = arma::join_cols(projection, nextproj);
+          add_projection(projection, nextproj, rep, nreps);
         }
       } else {
         if (!sparse_input) {
@@ -18638,7 +18658,7 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
           } else {
             arma::mat nextproj = proj3(startvec, amats, theprophecy, standardize,
               growthonly, integeronly, sparse_auto, sparse_switch);
-            projection = arma::join_cols(projection, nextproj);
+            add_projection(projection, nextproj, rep, nreps);
           }
         } else {
           if (rep == 0) {
@@ -18648,7 +18668,7 @@ void projection3_single(List& fin_out, const List& mpm, int nreps = 1, int times
           } else {
             arma::mat nextproj = proj3sp(startvec, amats, theprophecy,
               standardize, growthonly, integeronly);
-            projection = arma::join_cols(projection, nextproj);
+            add_projection(projection, nextproj, rep, nreps);
           }
         }
       }

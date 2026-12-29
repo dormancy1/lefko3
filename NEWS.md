@@ -35,6 +35,15 @@
   are now much faster, particularly when many matrix elements are density
   dependent.
   
+* Function-based MPMs created with functions flefko3(), flefko2(), and aflefko2()
+  are now created much faster, as are projections with function f_projection3().
+  
+* Function projection3() is now faster, particularly in short projections of large
+  MPMs, projections with many replicates, and MPMs with several patches.
+  
+* Function modelsearch() now includes argument cores, which allows the models
+  compared in each dredge to be fit in parallel.
+  
 * The data_out argument in function modelsearch() is now set to TRUE, so that
   lefkoMod objects can be evaluated by function check_fits() by default.
   
@@ -62,6 +71,16 @@
 * Vignette updates.
   
 ## BUG FIXES
+
+* Survival-transitions from juvenile stages estimated from juvenile vital rate
+  models are now included in function-based ahistorical and age-by-stage MPMs.
+  Previously, these transitions were set to 0 unless given in a supplement.
+
+* Juvenile maturity probability is now applied to transitions from juvenile stages
+  to unobservable stages in function-based MPMs.
+
+* Function-based MPMs can now be created when juvenile maturity status is modeled
+  rather than constant. Previously, this led to an index error.
 
 * Fixed error in projection3() and f_projection3() in which density dependence
   in age-by-stage MPMs ignored age and altered the wrong matrix elements, mostly

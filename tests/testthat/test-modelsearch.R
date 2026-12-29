@@ -44,3 +44,29 @@ test_that("check_fits() and refit_vrm() reject invalid input", {
   expect_error(check_fits(1), "lefkoMod")
   expect_error(refit_vrm(1, "survival"), "lefkoMod")
 })
+
+test_that("models fit in parallel give the same results", {
+  skip_on_cran()
+  d <- cyp_hfv()
+  run <- function(cores) suppressWarnings(modelsearch(d, historical = TRUE,
+    approach = "mixed", vitalrates = c("surv", "size"), suite = "size",
+    size = c("size3added", "size2added", "size1added"), sizedist = "gaussian",
+    quiet = TRUE, cores = cores))
+  one <- run(1)
+  two <- run(2)
+  
+  for (i in c("survival", "size")) {
+    table_name <- paste0(i, "_table")
+    model_name <- paste0(i, "_model")
+    expect_gt(nrow(one[[table_name]]), 1)
+    # Attributes hold the global model, with pointers that differ in every fit
+    expect_equal(as.data.frame(two[[table_name]]), as.data.frame(one[[table_name]]),
+      ignore_attr = TRUE)
+    expect_equal(rownames(two[[table_name]]), rownames(one[[table_name]]))
+    expect_equal(names(two[[table_name]]), names(one[[table_name]]))
+    expect_equal(formula(two[[model_name]]), formula(one[[model_name]]),
+      ignore_formula_env = TRUE)
+    expect_equal(coef(summary(two[[model_name]])), coef(summary(one[[model_name]])))
+  }
+  expect_error(run(0), "cores")
+})

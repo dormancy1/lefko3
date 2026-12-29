@@ -74,7 +74,8 @@ modelsearch(
   global.only = FALSE,
   accuracy = TRUE,
   data_out = TRUE,
-  quiet = FALSE
+  quiet = FALSE,
+  cores = 1
 )
 }
 \arguments{
@@ -452,6 +453,10 @@ messages silenced. If set to \code{FALSE} or \code{"no"}, then all warnings
 and diagnostic messages will be displayed. If set to \code{"partial"}, then
 only messages related to transitions between different vital rate models will
 be displayed. Defaults to \code{FALSE}.}
+
+\item{cores}{The number of processor cores to use in model selection. If
+greater than \code{1}, then the models compared in each dredge are fit in
+parallel. Does not alter the models chosen. Defaults to \code{1}.}
 }
 \value{
 This function yields an object of class \code{lefkoMod}, or a list of

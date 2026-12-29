@@ -2,6 +2,10 @@
 #define LEFKOUTILS_main_utils_H
 
 #include <RcppArmadillo.h>
+#include <array>
+#include <algorithm>
+#include <unordered_map>
+#include <unordered_set>
 #define BOOST_DISABLE_ASSERTS
 
 #include <boost/math/special_functions/gamma.hpp>
@@ -1593,103 +1597,33 @@ namespace LefkoUtils {
   //' @keywords internal
   //' @noRd
   inline bool df_duplicates(const DataFrame& x) {
-    StringVector df_names = x.attr("names");
-    int df_var_no = static_cast<int>(df_names.length());
+    int df_var_no = static_cast<int>(x.length());
     int df_rows_no = static_cast<int>(x.nrows());
     
-    IntegerVector var_type (df_var_no);
+    // Each row is written as a single string, and duplicates are found by hashing.
+    // The first character of each value separates missing values from strings.
+    std::vector<std::string> row_keys(df_rows_no);
     
-    bool final_check {false};
-    bool break_i {false};
-    bool break_j {false};
-    
-    for (int i = 0; i < (df_rows_no - 1); i++) {
-      arma::uvec old_check (df_rows_no, fill::zeros);
-      arma::uvec old_ones (df_rows_no, fill::zeros);
+    for (int j = 0; j < df_var_no; j++) {
+      StringVector current_var = as<StringVector>(x[j]);
       
-      final_check = false;
-      break_i = false;
-      break_j = false;
-      
-      for (int j = 0; j < df_var_no; j++) {
-        arma::uvec new_check (df_rows_no, fill::zeros);
-        StringVector var_hold_str = as<StringVector>(x[j]);
-        
-        for (int k = i + 1; k < df_rows_no; k++) {
-          if (j == 0) {
-            if (StringVector::is_na(var_hold_str(i))) {
-              if (StringVector::is_na(var_hold_str(k))) {
-                old_check(k) = true;
-              } else {
-                old_check(k) = false;
-              }
-            } else {
-              if (StringVector::is_na(var_hold_str(k))) {
-                old_check(k) = false;
-              } else {
-                if (stringcompare_hard(String(var_hold_str(i)),
-                  String(var_hold_str(k)))) {
-                  old_check(k) = true;
-                } else {
-                  old_check(k) = false;
-                }
-              }
-            }
-          } else {
-            if (StringVector::is_na(var_hold_str(i))) {
-              if (StringVector::is_na(var_hold_str(k))) {
-                new_check(k) = true;
-              } else {
-                new_check(k) = false;
-              }
-            } else {
-              if (StringVector::is_na(var_hold_str(k))) {
-                new_check(k) = false;
-              } else {
-                if (stringcompare_hard(String(var_hold_str(i)),
-                  String(var_hold_str(k)))) {
-                  new_check(k) = true;
-                } else {
-                  new_check(k) = false;
-                }
-              }
-            }
-          }
-        }
-        
-        if (j == 0) {
-          old_ones = find(old_check);
+      for (int i = 0; i < df_rows_no; i++) {
+        if (StringVector::is_na(current_var(i))) {
+          row_keys[i] += "0";
         } else {
-          arma::uvec new_ones = find(new_check);
-          arma::uvec old_new_intersect = intersect(old_ones, new_ones);
-          
-          int oni_length = static_cast<int>(old_new_intersect.n_elem);
-          old_check.zeros();
-          if (oni_length > 0) {
-            old_check.elem(old_new_intersect) = ones<uvec>(oni_length);
-            old_ones = find(old_check);
-          } else {
-            final_check = false;
-            break_j = true;
-            break;
-          }
-          
-          if (j == (df_var_no - 1)) {
-            if (oni_length > 0) {
-              final_check = true;
-              break_i = true;
-            }
-          }
-          if (break_i || break_j) {
-            break;
-          }
+          row_keys[i] += "1";
+          row_keys[i] += as<std::string>(current_var(i));
         }
-        if (break_i || break_j) break;
+        row_keys[i] += "\n";
       }
-      if (break_i) break;
     }
     
-    return final_check;
+    std::unordered_set<std::string> found_rows;
+    for (int i = 0; i < df_rows_no; i++) {
+      if (!found_rows.insert(row_keys[i]).second) return true;
+    }
+    
+    return false;
   }
   
   //' Bind Two Data Frames By Row
@@ -3577,7 +3511,7 @@ namespace LefkoUtils {
   //' 
   //' @keywords internal
   //' @noRd
-  inline double rimeotam(NumericVector maincoefs, const double fl1_i,
+  inline double rimeotam(const NumericVector& maincoefs, const double fl1_i,
     const double fl2n_i, const double sz1_i, const double sz2o_i,
     const double szb1_i, const double szb2o_i, const double szc1_i,
     const double szc2o_i, const double aage2_i, const double inda_1,
@@ -3585,6 +3519,10 @@ namespace LefkoUtils {
     const double indc_1, const double indc_2, const double anna_1,
     const double anna_2, const double annb_1, const double annb_2,
     const double annc_1, const double annc_2, const double used_dens, bool zi) {
+    
+    // Direct access avoids bounds checks, as this function is called for every
+    // vital rate in every matrix element
+    const double* coefs = maincoefs.begin();
     
     int add1 {0};
     int add2 {0};
@@ -3596,138 +3534,138 @@ namespace LefkoUtils {
       add3 = 10;
     }
     
-    double parti = maincoefs(0 + add1) + (maincoefs(1 + add1) * fl1_i) +
-      (maincoefs(2 + add1) * fl2n_i) + (maincoefs(3 + add1) * sz1_i) +
-      (maincoefs(4 + add1) * sz2o_i) + (maincoefs(5 + add1) * fl2n_i * fl1_i) + 
-      (maincoefs(6 + add1) * sz2o_i * sz1_i) + (maincoefs(7 + add1) * sz1_i * fl1_i) +
-      (maincoefs(8 + add1) * sz2o_i * fl2n_i) + (maincoefs(9 + add1) * sz2o_i * fl1_i) + 
-      (maincoefs(10 + add1) * sz1_i * fl2n_i) + (maincoefs(11 + add1) * aage2_i) + 
-      (maincoefs(12 + add1) * aage2_i * sz1_i) + (maincoefs(13 + add1) * aage2_i * sz2o_i) + 
-      (maincoefs(14 + add1) * aage2_i * fl1_i) + (maincoefs(15 + add1) * aage2_i * fl2n_i) + 
-      (maincoefs(16 + add1) * inda_2) + (maincoefs(17 + add1) * indb_2) +
-      (maincoefs(18 + add1) * indc_2) + (maincoefs(19 + add1) * inda_1) +
-      (maincoefs(20 + add1) * indb_1) + (maincoefs(21 + add1) * indc_1) + 
-      (maincoefs(22 + add1) * inda_2 * sz2o_i) + (maincoefs(23 + add1) * indb_2 * sz2o_i) + 
-      (maincoefs(24 + add1) * indc_2 * sz2o_i) + (maincoefs(25 + add1) * inda_2 * fl2n_i) + 
-      (maincoefs(26 + add1) * indb_2 * fl2n_i) + (maincoefs(27 + add1) * indc_2 * fl2n_i) + 
-      (maincoefs(28 + add1) * inda_1 * sz1_i) + (maincoefs(29 + add1) * indb_1 * sz1_i) +
-      (maincoefs(30 + add1) * indc_1 * sz1_i) + (maincoefs(31 + add1) * inda_1 * fl1_i) + 
-      (maincoefs(32 + add1) * indb_1 * fl1_i) + (maincoefs(33 + add1) * indc_1 * fl1_i) + 
-      (maincoefs(34 + add1) * inda_2 * indb_2) + (maincoefs(35 + add1) * inda_2 * indc_2) + 
-      (maincoefs(36 + add1) * indb_2 * indc_2) + (maincoefs(37 + add1) * inda_1 * indb_1) + 
-      (maincoefs(38 + add1) * inda_1 * indc_1) + (maincoefs(39 + add1) * indb_1 * indc_1) + 
-      (maincoefs(40 + add1) * inda_2 * indb_1) + (maincoefs(41 + add1) * inda_1 * indb_2) +
-      (maincoefs(42 + add1) * inda_2 * indc_1) + (maincoefs(43 + add1) * inda_1 * indc_2) + 
-      (maincoefs(44 + add1) * indb_2 * indc_1) + (maincoefs(45 + add1) * indb_1 * indc_2);
+    double parti = coefs[0 + add1] + (coefs[1 + add1] * fl1_i) +
+      (coefs[2 + add1] * fl2n_i) + (coefs[3 + add1] * sz1_i) +
+      (coefs[4 + add1] * sz2o_i) + (coefs[5 + add1] * fl2n_i * fl1_i) + 
+      (coefs[6 + add1] * sz2o_i * sz1_i) + (coefs[7 + add1] * sz1_i * fl1_i) +
+      (coefs[8 + add1] * sz2o_i * fl2n_i) + (coefs[9 + add1] * sz2o_i * fl1_i) + 
+      (coefs[10 + add1] * sz1_i * fl2n_i) + (coefs[11 + add1] * aage2_i) + 
+      (coefs[12 + add1] * aage2_i * sz1_i) + (coefs[13 + add1] * aage2_i * sz2o_i) + 
+      (coefs[14 + add1] * aage2_i * fl1_i) + (coefs[15 + add1] * aage2_i * fl2n_i) + 
+      (coefs[16 + add1] * inda_2) + (coefs[17 + add1] * indb_2) +
+      (coefs[18 + add1] * indc_2) + (coefs[19 + add1] * inda_1) +
+      (coefs[20 + add1] * indb_1) + (coefs[21 + add1] * indc_1) + 
+      (coefs[22 + add1] * inda_2 * sz2o_i) + (coefs[23 + add1] * indb_2 * sz2o_i) + 
+      (coefs[24 + add1] * indc_2 * sz2o_i) + (coefs[25 + add1] * inda_2 * fl2n_i) + 
+      (coefs[26 + add1] * indb_2 * fl2n_i) + (coefs[27 + add1] * indc_2 * fl2n_i) + 
+      (coefs[28 + add1] * inda_1 * sz1_i) + (coefs[29 + add1] * indb_1 * sz1_i) +
+      (coefs[30 + add1] * indc_1 * sz1_i) + (coefs[31 + add1] * inda_1 * fl1_i) + 
+      (coefs[32 + add1] * indb_1 * fl1_i) + (coefs[33 + add1] * indc_1 * fl1_i) + 
+      (coefs[34 + add1] * inda_2 * indb_2) + (coefs[35 + add1] * inda_2 * indc_2) + 
+      (coefs[36 + add1] * indb_2 * indc_2) + (coefs[37 + add1] * inda_1 * indb_1) + 
+      (coefs[38 + add1] * inda_1 * indc_1) + (coefs[39 + add1] * indb_1 * indc_1) + 
+      (coefs[40 + add1] * inda_2 * indb_1) + (coefs[41 + add1] * inda_1 * indb_2) +
+      (coefs[42 + add1] * inda_2 * indc_1) + (coefs[43 + add1] * inda_1 * indc_2) + 
+      (coefs[44 + add1] * indb_2 * indc_1) + (coefs[45 + add1] * indb_1 * indc_2);
       
-    double partii = (maincoefs(100 + add2) * szb2o_i) + (maincoefs(101 + add2) * szb1_i) + 
-      (maincoefs(102 + add2) * szc2o_i) + (maincoefs(103 + add2) * szc1_i) + 
-      (maincoefs(104 + add2) * used_dens) + (maincoefs(105 + add2) * szb1_i * szb2o_i) + 
-      (maincoefs(106 + add2) * szc1_i * szc2o_i) + (maincoefs(107 + add2) * sz1_i * szb1_i) + 
-      (maincoefs(108 + add2) * sz1_i * szc1_i) + (maincoefs(109 + add2) * szb1_i * szc1_i) + 
-      (maincoefs(110 + add2) * sz2o_i * szb2o_i) + (maincoefs(111 + add2) * sz2o_i * szc2o_i) + 
-      (maincoefs(112 + add2) * szb2o_i * szc2o_i) + (maincoefs(113 + add2) * sz1_i * szb2o_i) + 
-      (maincoefs(114 + add2) * sz1_i * szc2o_i) + (maincoefs(115 + add2) * szb1_i * szc2o_i) + 
-      (maincoefs(116 + add2) * sz2o_i * szb1_i) + (maincoefs(117 + add2) * sz2o_i * szc1_i) + 
-      (maincoefs(118 + add2) * szb2o_i * szc1_i) + (maincoefs(119 + add2) * sz2o_i * used_dens) + 
-      (maincoefs(120 + add2) * szb2o_i * used_dens) + (maincoefs(121 + add2) * szc2o_i * used_dens) + 
-      (maincoefs(122 + add2) * sz1_i * used_dens) + (maincoefs(123 + add2) * szb1_i * used_dens) + 
-      (maincoefs(124 + add2) * szc1_i * used_dens) + (maincoefs(125 + add2) * fl2n_i * used_dens) + 
-      (maincoefs(126 + add2) * fl1_i * used_dens) + (maincoefs(127 + add2) * szb2o_i * fl2n_i) + 
-      (maincoefs(128 + add2) * szc2o_i * fl2n_i) + (maincoefs(129 + add2) * inda_2 * aage2_i) + 
-      (maincoefs(130 + add2) * szb1_i * fl1_i) + (maincoefs(131 + add2) * szb2o_i * fl1_i) + 
-      (maincoefs(132 + add2) * szb1_i * fl2n_i) + (maincoefs(133 + add2) * szc1_i * fl1_i) + 
-      (maincoefs(134 + add2) * szc2o_i * fl1_i) + (maincoefs(135 + add2) * szc1_i * fl2n_i) + 
-      (maincoefs(136 + add2) * szb2o_i * aage2_i) + (maincoefs(137 + add2) * szc2o_i * aage2_i) + 
-      (maincoefs(138 + add2) * used_dens * aage2_i) + (maincoefs(139 + add2) * szb1_i * aage2_i) + 
-      (maincoefs(140 + add2) * szc1_i * aage2_i) + (maincoefs(141 + add2) * inda_2 * szb2o_i) + 
-      (maincoefs(142 + add2) * inda_2 * szc2o_i) + (maincoefs(143 + add2) * inda_2 * used_dens) + 
-      (maincoefs(144 + add2) * inda_1 * szb1_i) + (maincoefs(145 + add2) * inda_1 * szc1_i) + 
-      (maincoefs(146 + add2) * inda_1 * szb2o_i) + (maincoefs(147 + add2) * inda_1 * szc2o_i) + 
-      (maincoefs(148 + add2) * inda_2 * szb1_i) + (maincoefs(149 + add2) * inda_2 * szc1_i);
+    double partii = (coefs[100 + add2] * szb2o_i) + (coefs[101 + add2] * szb1_i) + 
+      (coefs[102 + add2] * szc2o_i) + (coefs[103 + add2] * szc1_i) + 
+      (coefs[104 + add2] * used_dens) + (coefs[105 + add2] * szb1_i * szb2o_i) + 
+      (coefs[106 + add2] * szc1_i * szc2o_i) + (coefs[107 + add2] * sz1_i * szb1_i) + 
+      (coefs[108 + add2] * sz1_i * szc1_i) + (coefs[109 + add2] * szb1_i * szc1_i) + 
+      (coefs[110 + add2] * sz2o_i * szb2o_i) + (coefs[111 + add2] * sz2o_i * szc2o_i) + 
+      (coefs[112 + add2] * szb2o_i * szc2o_i) + (coefs[113 + add2] * sz1_i * szb2o_i) + 
+      (coefs[114 + add2] * sz1_i * szc2o_i) + (coefs[115 + add2] * szb1_i * szc2o_i) + 
+      (coefs[116 + add2] * sz2o_i * szb1_i) + (coefs[117 + add2] * sz2o_i * szc1_i) + 
+      (coefs[118 + add2] * szb2o_i * szc1_i) + (coefs[119 + add2] * sz2o_i * used_dens) + 
+      (coefs[120 + add2] * szb2o_i * used_dens) + (coefs[121 + add2] * szc2o_i * used_dens) + 
+      (coefs[122 + add2] * sz1_i * used_dens) + (coefs[123 + add2] * szb1_i * used_dens) + 
+      (coefs[124 + add2] * szc1_i * used_dens) + (coefs[125 + add2] * fl2n_i * used_dens) + 
+      (coefs[126 + add2] * fl1_i * used_dens) + (coefs[127 + add2] * szb2o_i * fl2n_i) + 
+      (coefs[128 + add2] * szc2o_i * fl2n_i) + (coefs[129 + add2] * inda_2 * aage2_i) + 
+      (coefs[130 + add2] * szb1_i * fl1_i) + (coefs[131 + add2] * szb2o_i * fl1_i) + 
+      (coefs[132 + add2] * szb1_i * fl2n_i) + (coefs[133 + add2] * szc1_i * fl1_i) + 
+      (coefs[134 + add2] * szc2o_i * fl1_i) + (coefs[135 + add2] * szc1_i * fl2n_i) + 
+      (coefs[136 + add2] * szb2o_i * aage2_i) + (coefs[137 + add2] * szc2o_i * aage2_i) + 
+      (coefs[138 + add2] * used_dens * aage2_i) + (coefs[139 + add2] * szb1_i * aage2_i) + 
+      (coefs[140 + add2] * szc1_i * aage2_i) + (coefs[141 + add2] * inda_2 * szb2o_i) + 
+      (coefs[142 + add2] * inda_2 * szc2o_i) + (coefs[143 + add2] * inda_2 * used_dens) + 
+      (coefs[144 + add2] * inda_1 * szb1_i) + (coefs[145 + add2] * inda_1 * szc1_i) + 
+      (coefs[146 + add2] * inda_1 * szb2o_i) + (coefs[147 + add2] * inda_1 * szc2o_i) + 
+      (coefs[148 + add2] * inda_2 * szb1_i) + (coefs[149 + add2] * inda_2 * szc1_i);
     
-    double partiii = (maincoefs(150 + add2) * inda_1 * used_dens) +
-      (maincoefs(151 + add2) * indb_2 * szb2o_i) + (maincoefs(152 + add2) * indb_2 * szc2o_i) + 
-      (maincoefs(153 + add2) * indb_2 * used_dens) + (maincoefs(154 + add2) * indb_1 * szb1_i) + 
-      (maincoefs(155 + add2) * indb_1 * szc1_i) + (maincoefs(156 + add2) * indb_1 * szb2o_i) + 
-      (maincoefs(157 + add2) * indb_1 * szc2o_i) + (maincoefs(158 + add2) * indb_2 * szb1_i) + 
-      (maincoefs(159 + add2) * indb_2 * szc1_i) + (maincoefs(160 + add2) * indb_1 * used_dens) + 
-      (maincoefs(161 + add2) * indc_2 * szb2o_i) + (maincoefs(162 + add2) * indc_2 * szc2o_i) + 
-      (maincoefs(163 + add2) * indc_2 * used_dens) + (maincoefs(164 + add2) * indc_1 * szb1_i) + 
-      (maincoefs(165 + add2) * indc_1 * szc1_i) + (maincoefs(166 + add2) * indc_1 * szb2o_i) + 
-      (maincoefs(167 + add2) * indc_1 * szc2o_i) + (maincoefs(168 + add2) * indc_2 * szb1_i) + 
-      (maincoefs(169 + add2) * indc_2 * szc1_i) + (maincoefs(170 + add2) * indc_1 * used_dens) + 
-      (maincoefs(171 + add2) * inda_2 * sz1_i) + (maincoefs(172 + add2) * indb_2 * sz1_i) + 
-      (maincoefs(173 + add2) * indc_2 * sz1_i) + (maincoefs(174 + add2) * inda_1 * sz2o_i) + 
-      (maincoefs(175 + add2) * indb_1 * sz2o_i) + (maincoefs(176 + add2) * indc_1 * sz2o_i) + 
-      (maincoefs(177 + add2) * inda_2 * fl1_i) + (maincoefs(178 + add2) * indb_2 * fl1_i) + 
-      (maincoefs(179 + add2) * indc_2 * fl1_i) + (maincoefs(180 + add2) * inda_1 * fl2n_i) + 
-      (maincoefs(181 + add2) * indb_1 * fl2n_i) + (maincoefs(182 + add2) * indc_1 * fl2n_i) + 
-      (maincoefs(183 + add2) * indc_1 * aage2_i) + (maincoefs(184 + add2) * inda_2 * inda_1) + 
-      (maincoefs(185 + add2) * indb_2 * indb_1) + (maincoefs(186 + add2) * indc_2 * indc_1) + 
-      (maincoefs(187 + add2) * sz2o_i * anna_2) + (maincoefs(188 + add2) * sz2o_i * anna_1) + 
-      (maincoefs(189 + add2) * sz2o_i * annb_2) + (maincoefs(190 + add2) * sz2o_i * annb_1) + 
-      (maincoefs(191 + add2) * sz2o_i * annc_2) + (maincoefs(192 + add2) * sz2o_i * annc_1) + 
-      (maincoefs(193 + add2) * sz1_i * anna_2) + (maincoefs(194 + add2) * sz1_i * anna_1) + 
-      (maincoefs(195 + add2) * sz1_i * annb_2) + (maincoefs(196 + add2) * sz1_i * annb_1) + 
-      (maincoefs(197 + add2) * sz1_i * annc_2) + (maincoefs(198 + add2) * sz1_i * annc_1) + 
-      (maincoefs(199 + add2) * szb2o_i * anna_2);
+    double partiii = (coefs[150 + add2] * inda_1 * used_dens) +
+      (coefs[151 + add2] * indb_2 * szb2o_i) + (coefs[152 + add2] * indb_2 * szc2o_i) + 
+      (coefs[153 + add2] * indb_2 * used_dens) + (coefs[154 + add2] * indb_1 * szb1_i) + 
+      (coefs[155 + add2] * indb_1 * szc1_i) + (coefs[156 + add2] * indb_1 * szb2o_i) + 
+      (coefs[157 + add2] * indb_1 * szc2o_i) + (coefs[158 + add2] * indb_2 * szb1_i) + 
+      (coefs[159 + add2] * indb_2 * szc1_i) + (coefs[160 + add2] * indb_1 * used_dens) + 
+      (coefs[161 + add2] * indc_2 * szb2o_i) + (coefs[162 + add2] * indc_2 * szc2o_i) + 
+      (coefs[163 + add2] * indc_2 * used_dens) + (coefs[164 + add2] * indc_1 * szb1_i) + 
+      (coefs[165 + add2] * indc_1 * szc1_i) + (coefs[166 + add2] * indc_1 * szb2o_i) + 
+      (coefs[167 + add2] * indc_1 * szc2o_i) + (coefs[168 + add2] * indc_2 * szb1_i) + 
+      (coefs[169 + add2] * indc_2 * szc1_i) + (coefs[170 + add2] * indc_1 * used_dens) + 
+      (coefs[171 + add2] * inda_2 * sz1_i) + (coefs[172 + add2] * indb_2 * sz1_i) + 
+      (coefs[173 + add2] * indc_2 * sz1_i) + (coefs[174 + add2] * inda_1 * sz2o_i) + 
+      (coefs[175 + add2] * indb_1 * sz2o_i) + (coefs[176 + add2] * indc_1 * sz2o_i) + 
+      (coefs[177 + add2] * inda_2 * fl1_i) + (coefs[178 + add2] * indb_2 * fl1_i) + 
+      (coefs[179 + add2] * indc_2 * fl1_i) + (coefs[180 + add2] * inda_1 * fl2n_i) + 
+      (coefs[181 + add2] * indb_1 * fl2n_i) + (coefs[182 + add2] * indc_1 * fl2n_i) + 
+      (coefs[183 + add2] * indc_1 * aage2_i) + (coefs[184 + add2] * inda_2 * inda_1) + 
+      (coefs[185 + add2] * indb_2 * indb_1) + (coefs[186 + add2] * indc_2 * indc_1) + 
+      (coefs[187 + add2] * sz2o_i * anna_2) + (coefs[188 + add2] * sz2o_i * anna_1) + 
+      (coefs[189 + add2] * sz2o_i * annb_2) + (coefs[190 + add2] * sz2o_i * annb_1) + 
+      (coefs[191 + add2] * sz2o_i * annc_2) + (coefs[192 + add2] * sz2o_i * annc_1) + 
+      (coefs[193 + add2] * sz1_i * anna_2) + (coefs[194 + add2] * sz1_i * anna_1) + 
+      (coefs[195 + add2] * sz1_i * annb_2) + (coefs[196 + add2] * sz1_i * annb_1) + 
+      (coefs[197 + add2] * sz1_i * annc_2) + (coefs[198 + add2] * sz1_i * annc_1) + 
+      (coefs[199 + add2] * szb2o_i * anna_2);
     
-    double partiv = (maincoefs(300 + add2) * szb2o_i * anna_1) + 
-      (maincoefs(301 + add2) * szb2o_i * annb_2) + (maincoefs(302 + add2) * szb2o_i * annb_1) + 
-      (maincoefs(303 + add2) * szb2o_i * annc_2) + (maincoefs(304 + add2) * szb2o_i * annc_1) + 
-      (maincoefs(305 + add2) * szb1_i * anna_2) + (maincoefs(306 + add2) * szb1_i * anna_1) + 
-      (maincoefs(307 + add2) * szb1_i * annb_2) + (maincoefs(308 + add2) * szb1_i * annb_1) + 
-      (maincoefs(309 + add2) * szb1_i * annc_2) + (maincoefs(310 + add2) * szb1_i * annc_1) + 
-      (maincoefs(311 + add2) * szc2o_i * anna_2) + (maincoefs(312 + add2) * szc2o_i * anna_1) + 
-      (maincoefs(313 + add2) * szc2o_i * annb_2) + (maincoefs(314 + add2) * szc2o_i * annb_1) + 
-      (maincoefs(315 + add2) * szc2o_i * annc_2) + (maincoefs(316 + add2) * szc2o_i * annc_1) + 
-      (maincoefs(317 + add2) * szc1_i * anna_2) + (maincoefs(318 + add2) * szc1_i * anna_1) + 
-      (maincoefs(319 + add2) * szc1_i * annb_2) + (maincoefs(320 + add2) * szc1_i * annb_1) + 
-      (maincoefs(321 + add2) * szc1_i * annc_2) + (maincoefs(322 + add2) * szc1_i * annc_1) + 
-      (maincoefs(323 + add2) * fl2n_i * anna_2) + (maincoefs(324 + add2) * fl2n_i * anna_1) + 
-      (maincoefs(325 + add2) * fl2n_i * annb_2) + (maincoefs(326 + add2) * fl2n_i * annb_1) + 
-      (maincoefs(327 + add2) * fl2n_i * annc_2) + (maincoefs(328 + add2) * fl2n_i * annc_1) + 
-      (maincoefs(329 + add2) * fl1_i * anna_2) + (maincoefs(330 + add2) * fl1_i * anna_1) + 
-      (maincoefs(331 + add2) * fl1_i * annb_2) + (maincoefs(332 + add2) * fl1_i * annb_1) + 
-      (maincoefs(333 + add2) * fl1_i * annc_2) + (maincoefs(334 + add2) * fl1_i * annc_1) + 
-      (maincoefs(335 + add2) * aage2_i * anna_2) + (maincoefs(336 + add2) * aage2_i * anna_1) + 
-      (maincoefs(337 + add2) * aage2_i * annb_2) + (maincoefs(338 + add2) * aage2_i * annb_1) + 
-      (maincoefs(339 + add2) * aage2_i * annc_2) + (maincoefs(340 + add2) * aage2_i * annc_1) + 
-      (maincoefs(341 + add2) * used_dens * anna_2) + (maincoefs(342 + add2) * used_dens * anna_1) + 
-      (maincoefs(343 + add2) * used_dens * annb_2) + (maincoefs(344 + add2) * used_dens * annb_1) + 
-      (maincoefs(345 + add2) * used_dens * annc_2) + (maincoefs(346 + add2) * used_dens * annc_1) + 
-      (maincoefs(347 + add2) * inda_2 * anna_2) + (maincoefs(348 + add2) * inda_2 * anna_1) + 
-      (maincoefs(349 + add2) * inda_2 * annb_2) + (maincoefs(350 + add2) * inda_2 * annb_1) + 
-      (maincoefs(351 + add2) * inda_2 * annc_2) + (maincoefs(352 + add2) * inda_2 * annc_1);
+    double partiv = (coefs[300 + add2] * szb2o_i * anna_1) + 
+      (coefs[301 + add2] * szb2o_i * annb_2) + (coefs[302 + add2] * szb2o_i * annb_1) + 
+      (coefs[303 + add2] * szb2o_i * annc_2) + (coefs[304 + add2] * szb2o_i * annc_1) + 
+      (coefs[305 + add2] * szb1_i * anna_2) + (coefs[306 + add2] * szb1_i * anna_1) + 
+      (coefs[307 + add2] * szb1_i * annb_2) + (coefs[308 + add2] * szb1_i * annb_1) + 
+      (coefs[309 + add2] * szb1_i * annc_2) + (coefs[310 + add2] * szb1_i * annc_1) + 
+      (coefs[311 + add2] * szc2o_i * anna_2) + (coefs[312 + add2] * szc2o_i * anna_1) + 
+      (coefs[313 + add2] * szc2o_i * annb_2) + (coefs[314 + add2] * szc2o_i * annb_1) + 
+      (coefs[315 + add2] * szc2o_i * annc_2) + (coefs[316 + add2] * szc2o_i * annc_1) + 
+      (coefs[317 + add2] * szc1_i * anna_2) + (coefs[318 + add2] * szc1_i * anna_1) + 
+      (coefs[319 + add2] * szc1_i * annb_2) + (coefs[320 + add2] * szc1_i * annb_1) + 
+      (coefs[321 + add2] * szc1_i * annc_2) + (coefs[322 + add2] * szc1_i * annc_1) + 
+      (coefs[323 + add2] * fl2n_i * anna_2) + (coefs[324 + add2] * fl2n_i * anna_1) + 
+      (coefs[325 + add2] * fl2n_i * annb_2) + (coefs[326 + add2] * fl2n_i * annb_1) + 
+      (coefs[327 + add2] * fl2n_i * annc_2) + (coefs[328 + add2] * fl2n_i * annc_1) + 
+      (coefs[329 + add2] * fl1_i * anna_2) + (coefs[330 + add2] * fl1_i * anna_1) + 
+      (coefs[331 + add2] * fl1_i * annb_2) + (coefs[332 + add2] * fl1_i * annb_1) + 
+      (coefs[333 + add2] * fl1_i * annc_2) + (coefs[334 + add2] * fl1_i * annc_1) + 
+      (coefs[335 + add2] * aage2_i * anna_2) + (coefs[336 + add2] * aage2_i * anna_1) + 
+      (coefs[337 + add2] * aage2_i * annb_2) + (coefs[338 + add2] * aage2_i * annb_1) + 
+      (coefs[339 + add2] * aage2_i * annc_2) + (coefs[340 + add2] * aage2_i * annc_1) + 
+      (coefs[341 + add2] * used_dens * anna_2) + (coefs[342 + add2] * used_dens * anna_1) + 
+      (coefs[343 + add2] * used_dens * annb_2) + (coefs[344 + add2] * used_dens * annb_1) + 
+      (coefs[345 + add2] * used_dens * annc_2) + (coefs[346 + add2] * used_dens * annc_1) + 
+      (coefs[347 + add2] * inda_2 * anna_2) + (coefs[348 + add2] * inda_2 * anna_1) + 
+      (coefs[349 + add2] * inda_2 * annb_2) + (coefs[350 + add2] * inda_2 * annb_1) + 
+      (coefs[351 + add2] * inda_2 * annc_2) + (coefs[352 + add2] * inda_2 * annc_1);
     
-    double partv = (maincoefs(353 + add2) * inda_1 * anna_2) + (maincoefs(354 + add2) * inda_1 * anna_1) + 
-      (maincoefs(355 + add2) * inda_1 * annb_2) + (maincoefs(356 + add2) * inda_1 * annb_1) + 
-      (maincoefs(357 + add2) * inda_1 * annc_2) + (maincoefs(358 + add2) * inda_1 * annc_1) + 
-      (maincoefs(359 + add2) * indb_2 * anna_2) + (maincoefs(360 + add2) * indb_2 * anna_1) + 
-      (maincoefs(361 + add2) * indb_2 * annb_2) + (maincoefs(362 + add2) * indb_2 * annb_1) + 
-      (maincoefs(363 + add2) * indb_2 * annc_2) + (maincoefs(364 + add2) * indb_2 * annc_1) + 
-      (maincoefs(365 + add2) * indb_1 * anna_2) + (maincoefs(366 + add2) * indb_1 * anna_1) + 
-      (maincoefs(367 + add2) * indb_1 * annb_2) + (maincoefs(368 + add2) * indb_1 * annb_1) + 
-      (maincoefs(369 + add2) * indb_1 * annc_2) + (maincoefs(370 + add2) * indb_1 * annc_1) + 
-      (maincoefs(371 + add2) * indc_2 * anna_2) + (maincoefs(372 + add2) * indc_2 * anna_1) + 
-      (maincoefs(373 + add2) * indc_2 * annb_2) + (maincoefs(374 + add2) * indc_2 * annb_1) + 
-      (maincoefs(375 + add2) * indc_2 * annc_2) + (maincoefs(376 + add2) * indc_2 * annc_1) + 
-      (maincoefs(377 + add2) * indc_1 * anna_2) + (maincoefs(378 + add2) * indc_1 * anna_1) + 
-      (maincoefs(379 + add2) * indc_1 * annb_2) + (maincoefs(380 + add2) * indc_1 * annb_1) + 
-      (maincoefs(381 + add2) * indc_1 * annc_2) + (maincoefs(382 + add2) * indc_1 * annc_1) + 
-      (maincoefs(383 + add2) * anna_2) + (maincoefs(384 + add2) * anna_2* anna_1) + 
-      (maincoefs(385 + add2) * anna_2 * annb_2) + (maincoefs(386 + add2) * anna_2 * annb_1) + 
-      (maincoefs(387 + add2) * anna_2 * annc_2) + (maincoefs(388 + add2) * anna_2 * annc_1) + 
-      (maincoefs(389 + add2) * anna_1) + (maincoefs(390 + add2) * anna_1 * annb_2) + 
-      (maincoefs(391 + add2) * anna_1 * annb_1) + (maincoefs(392 + add2) * anna_1 * annc_2) + 
-      (maincoefs(393 + add2) * anna_1 * annc_1) + (maincoefs(394 + add2) * annb_2) + 
-      (maincoefs(395 + add2) * annb_2 * annb_1) + (maincoefs(396 + add2) * annb_2 * annc_2) + 
-      (maincoefs(397 + add2) * annb_2 * annc_1) + (maincoefs(398 + add2) * annb_1) +
-      (maincoefs(399 + add2) * annb_1 * annc_2);
+    double partv = (coefs[353 + add2] * inda_1 * anna_2) + (coefs[354 + add2] * inda_1 * anna_1) + 
+      (coefs[355 + add2] * inda_1 * annb_2) + (coefs[356 + add2] * inda_1 * annb_1) + 
+      (coefs[357 + add2] * inda_1 * annc_2) + (coefs[358 + add2] * inda_1 * annc_1) + 
+      (coefs[359 + add2] * indb_2 * anna_2) + (coefs[360 + add2] * indb_2 * anna_1) + 
+      (coefs[361 + add2] * indb_2 * annb_2) + (coefs[362 + add2] * indb_2 * annb_1) + 
+      (coefs[363 + add2] * indb_2 * annc_2) + (coefs[364 + add2] * indb_2 * annc_1) + 
+      (coefs[365 + add2] * indb_1 * anna_2) + (coefs[366 + add2] * indb_1 * anna_1) + 
+      (coefs[367 + add2] * indb_1 * annb_2) + (coefs[368 + add2] * indb_1 * annb_1) + 
+      (coefs[369 + add2] * indb_1 * annc_2) + (coefs[370 + add2] * indb_1 * annc_1) + 
+      (coefs[371 + add2] * indc_2 * anna_2) + (coefs[372 + add2] * indc_2 * anna_1) + 
+      (coefs[373 + add2] * indc_2 * annb_2) + (coefs[374 + add2] * indc_2 * annb_1) + 
+      (coefs[375 + add2] * indc_2 * annc_2) + (coefs[376 + add2] * indc_2 * annc_1) + 
+      (coefs[377 + add2] * indc_1 * anna_2) + (coefs[378 + add2] * indc_1 * anna_1) + 
+      (coefs[379 + add2] * indc_1 * annb_2) + (coefs[380 + add2] * indc_1 * annb_1) + 
+      (coefs[381 + add2] * indc_1 * annc_2) + (coefs[382 + add2] * indc_1 * annc_1) + 
+      (coefs[383 + add2] * anna_2) + (coefs[384 + add2] * anna_2* anna_1) + 
+      (coefs[385 + add2] * anna_2 * annb_2) + (coefs[386 + add2] * anna_2 * annb_1) + 
+      (coefs[387 + add2] * anna_2 * annc_2) + (coefs[388 + add2] * anna_2 * annc_1) + 
+      (coefs[389 + add2] * anna_1) + (coefs[390 + add2] * anna_1 * annb_2) + 
+      (coefs[391 + add2] * anna_1 * annb_1) + (coefs[392 + add2] * anna_1 * annc_2) + 
+      (coefs[393 + add2] * anna_1 * annc_1) + (coefs[394 + add2] * annb_2) + 
+      (coefs[395 + add2] * annb_2 * annb_1) + (coefs[396 + add2] * annb_2 * annc_2) + 
+      (coefs[397 + add2] * annb_2 * annc_1) + (coefs[398 + add2] * annb_1) +
+      (coefs[399 + add2] * annb_1 * annc_2);
     
-    double partvi = (maincoefs(500 + add3) * annb_1 * annc_1) + (maincoefs(501 + add3) * annc_2) + 
-      (maincoefs(502 + add3) * annc_2 * annc_1) + (maincoefs(503 + add3) * annc_1);
+    double partvi = (coefs[500 + add3] * annb_1 * annc_1) + (coefs[501 + add3] * annc_2) + 
+      (coefs[502 + add3] * annc_2 * annc_1) + (coefs[503 + add3] * annc_1);
     
     double albatross = parti + partii + partiii + partiv + partv + partvi;
     
@@ -6531,6 +6469,47 @@ namespace LefkoUtils {
     return output;
   }
   
+  // Linear predictors last calculated for a vital rate in function preouterator(),
+  // and the terms that they were calculated from. Only valid while the vital rate
+  // model, year, patch, covariates, and deviations stay the same, so each matrix
+  // needs its own objects.
+  struct LinearPredictors {
+    std::array<double, 25> used_terms;
+    double preout {0.0};
+    double preout_zi {0.0};
+    bool zi_processing {false};
+    bool available {false};
+    
+    // Checks whether the stored predictors can be used. If not, then keeps the
+    // new terms. Terms 16 to 21 give the size and bin widths in time t+1.
+    bool reuse(const double* terms, const double grp2o_i, const double grp1_i,
+      const bool zi) {
+      
+      std::array<double, 25> new_terms;
+      std::copy(terms, terms + 16, new_terms.begin());
+      std::copy(terms + 22, terms + 28, new_terms.begin() + 16);
+      new_terms[22] = grp2o_i;
+      new_terms[23] = grp1_i;
+      new_terms[24] = zi ? 1.0 : 0.0;
+      
+      if (available && new_terms == used_terms) return true;
+      
+      used_terms = new_terms;
+      available = false;
+      return false;
+    }
+    
+    void store(const double new_preout, const double new_preout_zi,
+      const bool new_zi_processing) {
+      
+      preout = new_preout;
+      preout_zi = new_preout_zi;
+      zi_processing = new_zi_processing;
+      available = true;
+    }
+  };
+   
+  
   //' Estimate Value for Vital Rate Based on Inputs
   //' 
   //' Function \code{preouterator()} calculates the value of the vital rate called
@@ -6613,27 +6592,32 @@ namespace LefkoUtils {
   //' @param stage2n_i Numeric index of stage in time t.
   //' @param nostages The total number of stages in the stageframe.
   //' @param modeltrunc An integer coding for zero-truncation status.
+  //' @param stored An optional pointer to an object of class
+  //' \code{LinearPredictors}, holding the linear predictors last calculated for
+  //' this vital rate. Use one object per vital rate and matrix.
   //' 
   //' @return A class double numeric value for the vital rate being estimated.
   //' 
   //' @keywords internal
   //' @noRd
-  inline double preouterator(List modelproxy, NumericVector maincoefs, arma::imat randindex,
-    NumericVector dev_terms, NumericMatrix vitalyear, NumericMatrix vitalpatch,
-    String chosen_r2inda, String chosen_r1inda, String chosen_r2indb,
-    String chosen_r1indb, String chosen_r2indc, String chosen_r1indc,
-    String chosen_f2inda_cat, String chosen_f1inda_cat, String chosen_f2indb_cat,
-    String chosen_f1indb_cat, String chosen_f2indc_cat, String chosen_f1indc_cat,
-    NumericVector status_terms, NumericVector modelgroups2,
-    NumericVector modelgroups1, NumericVector modelgroups2zi,
-    NumericVector modelgroups1zi, NumericVector modelyearzi,
-    NumericVector modelpatchzi, NumericVector modelind,
-    StringVector modelind_rownames, NumericVector modelindzi,
-    StringVector modelind_rownames_zi, bool zi, double sigma, double grp2o_i,
+  inline double preouterator(const List& modelproxy, const NumericVector& maincoefs, const arma::imat& randindex,
+    const NumericVector& dev_terms, const NumericMatrix& vitalyear, const NumericMatrix& vitalpatch,
+    const String& chosen_r2inda, const String& chosen_r1inda, const String& chosen_r2indb,
+    const String& chosen_r1indb, const String& chosen_r2indc, const String& chosen_r1indc,
+    const String& chosen_f2inda_cat, const String& chosen_f1inda_cat, const String& chosen_f2indb_cat,
+    const String& chosen_f1indb_cat, const String& chosen_f2indc_cat, const String& chosen_f1indc_cat,
+    const NumericVector& status_terms, const NumericVector& modelgroups2,
+    const NumericVector& modelgroups1, const NumericVector& modelgroups2zi,
+    const NumericVector& modelgroups1zi, const NumericVector& modelyearzi,
+    const NumericVector& modelpatchzi, const NumericVector& modelind,
+    const StringVector& modelind_rownames, const NumericVector& modelindzi,
+    const StringVector& modelind_rownames_zi, bool zi, double sigma, double grp2o_i,
     double grp1_i, int patchnumber, int yearnumber, int vitaldist, int vitalrate,
     double exp_tol, double theta_tol, bool ipm_cdf, int matrixformat,
     double fecmod, double repentry_i, bool negfec, double stage2n_i, int nostages,
-    int modeltrunc) {
+    int modeltrunc, LinearPredictors* stored = nullptr) {
+    
+    const double* terms = status_terms.begin();
     
     double preout {0.0};
     double all_out {0.0};
@@ -6652,291 +6636,293 @@ namespace LefkoUtils {
       placeholder_zi = placeholder + 11;
     }
     
-    // For all / conditional models
-    double mainsum = rimeotam(maincoefs, status_terms(0), status_terms(1),
-      status_terms(2), status_terms(3), status_terms(4), status_terms(5),
-      status_terms(6), status_terms(7), status_terms(8), status_terms(9),
-      status_terms(10), status_terms(11), status_terms(12), status_terms(13),
-      status_terms(14), status_terms(22), status_terms(23), status_terms(24),
-      status_terms(25), status_terms(26), status_terms(27), status_terms(15),
-      false);
-    
-    bool zi_processing = false;
-    
-    if (vitaltype == 1) {
-      if (vitalrate == 3 || vitalrate == 10) {
-        if (zi) zi_processing = true;
-      } else if (vitalrate == 4 || vitalrate == 11) {
-        if (zi) zi_processing = true;
-      } else if (vitalrate == 5 || vitalrate == 12) {
-        if (zi) zi_processing = true;
-      } 
-    } else if (vitaltype == 2) {
-      if (zi && vitaldist < 2) zi_processing = true;  
-    }
-    
-    // Creates covariate numerics for all models
-    // Random covariate processing
-    double chosen_randcova2 {0.0};
-    if (chosen_r2inda != "none") {
-      for (int indcount = 0; indcount < randindex(0, placeholder); indcount++) {
-        if (chosen_r2inda == modelind_rownames(indcount)) {
-          chosen_randcova2 = modelind(indcount);
-        }
-      }
-    }
-    double chosen_randcova1 {0.0};
-    if (chosen_r1inda != "none") {
-      int delectable_sum = randindex(0, placeholder);
-      for (int indcount = 0; indcount < randindex(1, placeholder); indcount++) {
-        if (chosen_r1inda == modelind_rownames(indcount + delectable_sum)) {
-          chosen_randcova1 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_randcovb2 {0.0};
-    if (chosen_r2indb != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder);
-      for (int indcount = 0; indcount < randindex(2, placeholder); indcount++) {
-        if (chosen_r2indb == modelind_rownames(indcount + delectable_sum)) {
-          chosen_randcovb2 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_randcovb1 {0.0};
-    if (chosen_r1indb != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
-        randindex(2, placeholder);
-      for (int indcount = 0; indcount < randindex(3, placeholder); indcount++) {
-        if (chosen_r1indb == modelind_rownames(indcount + delectable_sum)) {
-          chosen_randcovb1 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_randcovc2 {0.0};
-    if (chosen_r2indc != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
-        randindex(2, placeholder) + randindex(3, placeholder);
-      for (int indcount = 0; indcount < randindex(4, placeholder); indcount++) {
-        if (chosen_r2indc == modelind_rownames(indcount + delectable_sum)) {
-          chosen_randcovc2 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_randcovc1 {0.0};
-    if (chosen_r1indc != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
-        randindex(2, placeholder) + randindex(3, placeholder) + randindex(4, placeholder);
-      for (int indcount = 0; indcount < randindex(5, placeholder); indcount++) {
-        if (chosen_r1indc == modelind_rownames(indcount + delectable_sum)) {
-          chosen_randcovc1 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    
-    // Fixed factor covariate processing (all / conditional)
-    double chosen_fixcova2 {0.0};
-    if (chosen_f2inda_cat != "none") {
-      for (int indcount = 0; indcount < randindex(0, placeholder); indcount++) {
-        if (chosen_f2inda_cat == modelind_rownames(indcount)) {
-          chosen_fixcova2 = modelind(indcount);
-        }
-      }
-    }
-    double chosen_fixcova1 {0.0};
-    if (chosen_f1inda_cat != "none") {
-      int delectable_sum = randindex(0, placeholder);
-      for (int indcount = 0; indcount < randindex(1, placeholder); indcount++) {
-        if (chosen_f1inda_cat == modelind_rownames(indcount + delectable_sum)) {
-          chosen_fixcova1 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_fixcovb2 {0.0};
-    if (chosen_f2indb_cat != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder);
-      for (int indcount = 0; indcount < randindex(2, placeholder); indcount++) {
-        if (chosen_f2indb_cat == modelind_rownames(indcount + delectable_sum)) {
-          chosen_fixcovb2 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_fixcovb1 {0.0};
-    if (chosen_f1indb_cat != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
-        randindex(2, placeholder);
-      for (int indcount = 0; indcount < randindex(3, placeholder); indcount++) {
-        if (chosen_f1indb_cat == modelind_rownames(indcount + delectable_sum)) {
-          chosen_fixcovb1 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_fixcovc2 {0.0};
-    if (chosen_f2indc_cat != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
-        randindex(2, placeholder) + randindex(3, placeholder);
-      for (int indcount = 0; indcount < randindex(4, placeholder); indcount++) {
-        if (chosen_f2indc_cat == modelind_rownames(indcount + delectable_sum)) {
-          chosen_fixcovc2 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    double chosen_fixcovc1 {0.0};
-    if (chosen_f1indc_cat != "none") {
-      int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
-        randindex(2, placeholder) + randindex(3, placeholder) + randindex(4, placeholder);
-      for (int indcount = 0; indcount < randindex(5, placeholder); indcount++) {
-        if (chosen_f1indc_cat == modelind_rownames(indcount + delectable_sum)) {
-          chosen_fixcovc1 = modelind(indcount + delectable_sum);
-        }
-      }
-    }
-    
-    preout = (mainsum + chosen_randcova2 + chosen_randcova1 +
-      chosen_randcovb2 + chosen_randcovb1 + chosen_randcovc2 +
-      chosen_randcovc1 + chosen_fixcova2 + chosen_fixcova1 + chosen_fixcovb2 +
-      chosen_fixcovb1 + chosen_fixcovc2 + chosen_fixcovc1 +
-      modelgroups2(grp2o_i) + modelgroups1(grp1_i) + 
-      vitalpatch(patchnumber, placeholder) +
-      vitalyear(yearnumber, placeholder) + dev_terms(placeholder));
-      
-    if (preout > exp_tol && vitaldist < 2) preout = exp_tol;
-    
-    
+    bool zi_processing {false};
     double preout_zi {0.0};
     
-    if (zi_processing) {
-      double mainsum_zi = rimeotam(maincoefs, status_terms(0), status_terms(1),
-        status_terms(2), status_terms(3), status_terms(4), status_terms(5),
-        status_terms(6), status_terms(7), status_terms(8), status_terms(9),
-        status_terms(10), status_terms(11), status_terms(12), status_terms(13),
-        status_terms(14), status_terms(22), status_terms(23), status_terms(24),
-        status_terms(25), status_terms(26), status_terms(27), status_terms(15),
-        true);
-        
-      // Only for size and fec
-      double chosen_randcova2zi {0.0};
-      if (chosen_r2inda != "none") {
-        for (int indcount = 0; indcount < randindex(0, placeholder_zi); indcount++) {
-          if (chosen_r2inda == modelind_rownames_zi(indcount)) {
-            chosen_randcova2zi = modelindzi(indcount);
-          }
-        }
-      }
-      double chosen_randcova1zi {0.0};
-      if (chosen_r1inda != "none") {
-        int delectable_sum = randindex(0, placeholder_zi);
-        for (int indcount = 0; indcount < randindex(1, placeholder_zi); indcount++) {
-          if (chosen_r1inda == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_randcova1zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_randcovb2zi {0.0};
-      if (chosen_r2indb != "none") {
-        int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi);
-        for (int indcount = 0; indcount < randindex(2, placeholder_zi); indcount++) {
-          if (chosen_r2indb == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_randcovb2zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_randcovb1zi {0.0};
-      if (chosen_r1indb != "none") {
-        int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi) +
-          randindex(2, placeholder_zi);
-        for (int indcount = 0; indcount < randindex(3, placeholder_zi); indcount++) {
-          if (chosen_r1indb == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_randcovb1zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_randcovc2zi {0.0};
-      if (chosen_r2indc != "none") {
-        int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi) +
-          randindex(2, placeholder_zi) + randindex(3, placeholder_zi);
-        for (int indcount = 0; indcount < randindex(4, placeholder_zi); indcount++) {
-          if (chosen_r2indc == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_randcovc2zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_randcovc1zi {0.0};
-      if (chosen_r1indc != "none") {
-        int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi) +
-          randindex(2, placeholder_zi) + randindex(3, placeholder_zi) + randindex(4, placeholder_zi);
-        for (int indcount = 0; indcount < randindex(5, placeholder_zi); indcount++) {
-          if (chosen_r1indc == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_randcovc1zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      
-      double chosen_fixcova2zi {0.0};
-      if (chosen_f2inda_cat != "none") {
-        for (int indcount = 0; indcount < randindex(0, 16); indcount++) {
-          if (chosen_f2inda_cat == modelind_rownames_zi(indcount)) {
-            chosen_fixcova2zi = modelindzi(indcount);
-          }
-        }
-      }
-      double chosen_fixcova1zi {0.0};
-      if (chosen_f1inda_cat != "none") {
-        int delectable_sum = randindex(0, 16);
-        for (int indcount = 0; indcount < randindex(1, 16); indcount++) {
-          if (chosen_f1inda_cat == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_fixcova1zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_fixcovb2zi {0.0};
-      if (chosen_f2indb_cat != "none") {
-        int delectable_sum = randindex(0, 16) + randindex(1, 16);
-        for (int indcount = 0; indcount < randindex(2, 16); indcount++) {
-          if (chosen_f2indb_cat == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_fixcovb2zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_fixcovb1zi {0.0};
-      if (chosen_f1indb_cat != "none") {
-        int delectable_sum = randindex(0, 16) + randindex(1, 16) + randindex(2, 16);
-        for (int indcount = 0; indcount < randindex(3, 16); indcount++) {
-          if (chosen_f1indb_cat == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_fixcovb1zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_fixcovc2zi {0.0};
-      if (chosen_f2indc_cat != "none") {
-        int delectable_sum = randindex(0, 16) + randindex(1, 16) + randindex(2, 16) +
-          randindex(3, 16);
-        for (int indcount = 0; indcount < randindex(4, 16); indcount++) {
-          if (chosen_f2indc_cat == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_fixcovc2zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      double chosen_fixcovc1zi {0.0};
-      if (chosen_f1indc_cat != "none") {
-        int delectable_sum = randindex(0, 16) + randindex(1, 16) + randindex(2, 16) +
-          randindex(3, 16) + randindex(4, 16);
-        for (int indcount = 0; indcount < randindex(5, 16); indcount++) {
-          if (chosen_f1indc_cat == modelind_rownames_zi(indcount + delectable_sum)) {
-            chosen_fixcovc1zi = modelindzi(indcount + delectable_sum);
-          }
-        }
-      }
-      
-      preout_zi = (mainsum_zi + chosen_randcova2zi + chosen_randcova1zi +
-        chosen_randcovb2zi + chosen_randcovb1zi + chosen_randcovc2zi +
-        chosen_randcovc1zi + chosen_fixcova2zi + chosen_fixcova1zi +
-        chosen_fixcovb2zi + chosen_fixcovb1zi + chosen_fixcovc2zi +
-        chosen_fixcovc1zi + modelgroups2zi(grp2o_i) + modelgroups1zi(grp1_i) + 
-        modelpatchzi(patchnumber) + modelyearzi(yearnumber) +
-        dev_terms(placeholder));
-    }
+    // Linear predictors do not depend on size in time t+1, and so are only
+    // calculated again if other terms have changed since the last element
+    if (stored == nullptr || !stored->reuse(terms, grp2o_i, grp1_i, zi)) {
+      // For all / conditional models
+      double mainsum = rimeotam(maincoefs, terms[0], terms[1], terms[2],
+        terms[3], terms[4], terms[5], terms[6], terms[7], terms[8], terms[9],
+        terms[10], terms[11], terms[12], terms[13], terms[14], terms[22],
+        terms[23], terms[24], terms[25], terms[26], terms[27], terms[15], false);
     
+      if (vitaltype == 1) {
+        if (vitalrate == 3 || vitalrate == 10) {
+          if (zi) zi_processing = true;
+        } else if (vitalrate == 4 || vitalrate == 11) {
+          if (zi) zi_processing = true;
+        } else if (vitalrate == 5 || vitalrate == 12) {
+          if (zi) zi_processing = true;
+        } 
+      } else if (vitaltype == 2) {
+        if (zi && vitaldist < 2) zi_processing = true;  
+      }
+    
+      // Creates covariate numerics for all models
+      // Random covariate processing
+      double chosen_randcova2 {0.0};
+      if (chosen_r2inda != "none") {
+        for (int indcount = 0; indcount < randindex(0, placeholder); indcount++) {
+          if (chosen_r2inda == modelind_rownames(indcount)) {
+            chosen_randcova2 = modelind(indcount);
+          }
+        }
+      }
+    double chosen_randcova1 {0.0};
+      if (chosen_r1inda != "none") {
+        int delectable_sum = randindex(0, placeholder);
+        for (int indcount = 0; indcount < randindex(1, placeholder); indcount++) {
+          if (chosen_r1inda == modelind_rownames(indcount + delectable_sum)) {
+            chosen_randcova1 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_randcovb2 {0.0};
+      if (chosen_r2indb != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder);
+        for (int indcount = 0; indcount < randindex(2, placeholder); indcount++) {
+          if (chosen_r2indb == modelind_rownames(indcount + delectable_sum)) {
+            chosen_randcovb2 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_randcovb1 {0.0};
+      if (chosen_r1indb != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
+          randindex(2, placeholder);
+        for (int indcount = 0; indcount < randindex(3, placeholder); indcount++) {
+          if (chosen_r1indb == modelind_rownames(indcount + delectable_sum)) {
+            chosen_randcovb1 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_randcovc2 {0.0};
+      if (chosen_r2indc != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
+          randindex(2, placeholder) + randindex(3, placeholder);
+        for (int indcount = 0; indcount < randindex(4, placeholder); indcount++) {
+          if (chosen_r2indc == modelind_rownames(indcount + delectable_sum)) {
+            chosen_randcovc2 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_randcovc1 {0.0};
+      if (chosen_r1indc != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
+          randindex(2, placeholder) + randindex(3, placeholder) + randindex(4, placeholder);
+        for (int indcount = 0; indcount < randindex(5, placeholder); indcount++) {
+          if (chosen_r1indc == modelind_rownames(indcount + delectable_sum)) {
+            chosen_randcovc1 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    // Fixed factor covariate processing (all / conditional)
+      double chosen_fixcova2 {0.0};
+      if (chosen_f2inda_cat != "none") {
+        for (int indcount = 0; indcount < randindex(0, placeholder); indcount++) {
+          if (chosen_f2inda_cat == modelind_rownames(indcount)) {
+            chosen_fixcova2 = modelind(indcount);
+          }
+        }
+      }
+    double chosen_fixcova1 {0.0};
+      if (chosen_f1inda_cat != "none") {
+        int delectable_sum = randindex(0, placeholder);
+        for (int indcount = 0; indcount < randindex(1, placeholder); indcount++) {
+          if (chosen_f1inda_cat == modelind_rownames(indcount + delectable_sum)) {
+            chosen_fixcova1 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_fixcovb2 {0.0};
+      if (chosen_f2indb_cat != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder);
+        for (int indcount = 0; indcount < randindex(2, placeholder); indcount++) {
+          if (chosen_f2indb_cat == modelind_rownames(indcount + delectable_sum)) {
+            chosen_fixcovb2 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_fixcovb1 {0.0};
+      if (chosen_f1indb_cat != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
+          randindex(2, placeholder);
+        for (int indcount = 0; indcount < randindex(3, placeholder); indcount++) {
+          if (chosen_f1indb_cat == modelind_rownames(indcount + delectable_sum)) {
+            chosen_fixcovb1 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_fixcovc2 {0.0};
+      if (chosen_f2indc_cat != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
+          randindex(2, placeholder) + randindex(3, placeholder);
+        for (int indcount = 0; indcount < randindex(4, placeholder); indcount++) {
+          if (chosen_f2indc_cat == modelind_rownames(indcount + delectable_sum)) {
+            chosen_fixcovc2 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+    double chosen_fixcovc1 {0.0};
+      if (chosen_f1indc_cat != "none") {
+        int delectable_sum = randindex(0, placeholder) + randindex(1, placeholder) +
+          randindex(2, placeholder) + randindex(3, placeholder) + randindex(4, placeholder);
+        for (int indcount = 0; indcount < randindex(5, placeholder); indcount++) {
+          if (chosen_f1indc_cat == modelind_rownames(indcount + delectable_sum)) {
+            chosen_fixcovc1 = modelind(indcount + delectable_sum);
+          }
+        }
+      }
+      preout = (mainsum + chosen_randcova2 + chosen_randcova1 +
+        chosen_randcovb2 + chosen_randcovb1 + chosen_randcovc2 +
+        chosen_randcovc1 + chosen_fixcova2 + chosen_fixcova1 + chosen_fixcovb2 +
+        chosen_fixcovb1 + chosen_fixcovc2 + chosen_fixcovc1 +
+        modelgroups2(grp2o_i) + modelgroups1(grp1_i) + 
+        vitalpatch(patchnumber, placeholder) +
+        vitalyear(yearnumber, placeholder) + dev_terms(placeholder));
+      
+      if (preout > exp_tol && vitaldist < 2) preout = exp_tol;
+    
+      if (zi_processing) {
+        double mainsum_zi = rimeotam(maincoefs, terms[0], terms[1],
+          terms[2], terms[3], terms[4], terms[5],
+          terms[6], terms[7], terms[8], terms[9],
+          terms[10], terms[11], terms[12], terms[13],
+          terms[14], terms[22], terms[23], terms[24],
+          terms[25], terms[26], terms[27], terms[15],
+          true);
+        
+        // Only for size and fec
+        double chosen_randcova2zi {0.0};
+        if (chosen_r2inda != "none") {
+          for (int indcount = 0; indcount < randindex(0, placeholder_zi); indcount++) {
+            if (chosen_r2inda == modelind_rownames_zi(indcount)) {
+              chosen_randcova2zi = modelindzi(indcount);
+            }
+          }
+        }
+      double chosen_randcova1zi {0.0};
+        if (chosen_r1inda != "none") {
+          int delectable_sum = randindex(0, placeholder_zi);
+          for (int indcount = 0; indcount < randindex(1, placeholder_zi); indcount++) {
+            if (chosen_r1inda == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_randcova1zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_randcovb2zi {0.0};
+        if (chosen_r2indb != "none") {
+          int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi);
+          for (int indcount = 0; indcount < randindex(2, placeholder_zi); indcount++) {
+            if (chosen_r2indb == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_randcovb2zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_randcovb1zi {0.0};
+        if (chosen_r1indb != "none") {
+          int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi) +
+            randindex(2, placeholder_zi);
+          for (int indcount = 0; indcount < randindex(3, placeholder_zi); indcount++) {
+            if (chosen_r1indb == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_randcovb1zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_randcovc2zi {0.0};
+        if (chosen_r2indc != "none") {
+          int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi) +
+            randindex(2, placeholder_zi) + randindex(3, placeholder_zi);
+          for (int indcount = 0; indcount < randindex(4, placeholder_zi); indcount++) {
+            if (chosen_r2indc == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_randcovc2zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_randcovc1zi {0.0};
+        if (chosen_r1indc != "none") {
+          int delectable_sum = randindex(0, placeholder_zi) + randindex(1, placeholder_zi) +
+            randindex(2, placeholder_zi) + randindex(3, placeholder_zi) + randindex(4, placeholder_zi);
+          for (int indcount = 0; indcount < randindex(5, placeholder_zi); indcount++) {
+            if (chosen_r1indc == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_randcovc1zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_fixcova2zi {0.0};
+        if (chosen_f2inda_cat != "none") {
+          for (int indcount = 0; indcount < randindex(0, 16); indcount++) {
+            if (chosen_f2inda_cat == modelind_rownames_zi(indcount)) {
+              chosen_fixcova2zi = modelindzi(indcount);
+            }
+          }
+        }
+      double chosen_fixcova1zi {0.0};
+        if (chosen_f1inda_cat != "none") {
+          int delectable_sum = randindex(0, 16);
+          for (int indcount = 0; indcount < randindex(1, 16); indcount++) {
+            if (chosen_f1inda_cat == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_fixcova1zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_fixcovb2zi {0.0};
+        if (chosen_f2indb_cat != "none") {
+          int delectable_sum = randindex(0, 16) + randindex(1, 16);
+          for (int indcount = 0; indcount < randindex(2, 16); indcount++) {
+            if (chosen_f2indb_cat == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_fixcovb2zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_fixcovb1zi {0.0};
+        if (chosen_f1indb_cat != "none") {
+          int delectable_sum = randindex(0, 16) + randindex(1, 16) + randindex(2, 16);
+          for (int indcount = 0; indcount < randindex(3, 16); indcount++) {
+            if (chosen_f1indb_cat == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_fixcovb1zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_fixcovc2zi {0.0};
+        if (chosen_f2indc_cat != "none") {
+          int delectable_sum = randindex(0, 16) + randindex(1, 16) + randindex(2, 16) +
+            randindex(3, 16);
+          for (int indcount = 0; indcount < randindex(4, 16); indcount++) {
+            if (chosen_f2indc_cat == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_fixcovc2zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+      double chosen_fixcovc1zi {0.0};
+        if (chosen_f1indc_cat != "none") {
+          int delectable_sum = randindex(0, 16) + randindex(1, 16) + randindex(2, 16) +
+            randindex(3, 16) + randindex(4, 16);
+          for (int indcount = 0; indcount < randindex(5, 16); indcount++) {
+            if (chosen_f1indc_cat == modelind_rownames_zi(indcount + delectable_sum)) {
+              chosen_fixcovc1zi = modelindzi(indcount + delectable_sum);
+            }
+          }
+        }
+        
+        preout_zi = (mainsum_zi + chosen_randcova2zi + chosen_randcova1zi +
+          chosen_randcovb2zi + chosen_randcovb1zi + chosen_randcovc2zi +
+          chosen_randcovc1zi + chosen_fixcova2zi + chosen_fixcova1zi +
+          chosen_fixcovb2zi + chosen_fixcovb1zi + chosen_fixcovc2zi +
+          chosen_fixcovc1zi + modelgroups2zi(grp2o_i) + modelgroups1zi(grp1_i) + 
+          modelpatchzi(patchnumber) + modelyearzi(yearnumber) +
+          dev_terms(placeholder));
+      }
+      
+      if (stored != nullptr) stored->store(preout, preout_zi, zi_processing);
+    } else {
+      preout = stored->preout;
+      preout_zi = stored->preout_zi;
+      zi_processing = stored->zi_processing;
+    }
+      
     if (vitaltype == 0) {
       // Binomial vital rates only
       if (preout > exp_tol) preout = exp_tol;
@@ -6950,24 +6936,24 @@ namespace LefkoUtils {
     } else if (vitaltype == 1) {
       // Size vital rates
       
-      double Used_size3 = status_terms(16);
-      double Used_binwidth3 = status_terms(19);
+      double Used_size3 = terms[16];
+      double Used_binwidth3 = terms[19];
       
       if (vitalrate == 4) {
-        Used_size3 = status_terms(17);
-        Used_binwidth3 = status_terms(20);
-        
+        Used_size3 = terms[17];
+        Used_binwidth3 = terms[20];
+         
       } else if (vitalrate == 5) {
-        Used_size3 = status_terms(18);
-        Used_binwidth3 = status_terms(21);
-        
+        Used_size3 = terms[18];
+        Used_binwidth3 = terms[21];
+         
       } else if (vitalrate == 11) {
-        Used_size3 = status_terms(17);
-        Used_binwidth3 = status_terms(20);
-        
+        Used_size3 = terms[17];
+        Used_binwidth3 = terms[20];
+         
       } else if (vitalrate == 12) {
-        Used_size3 = status_terms(18);
-        Used_binwidth3 = status_terms(21);
+        Used_size3 = terms[18];
+        Used_binwidth3 = terms[21];
       }
       
       if (zi_processing) {
@@ -7769,6 +7755,7 @@ namespace LefkoUtils {
     Rcpp::NumericVector immat1 = as<NumericVector>(AllStages["imm1"]);
     
     Rcpp::NumericVector repentry = as<NumericVector>(AllStages["repentry3"]);
+    Rcpp::NumericVector indata3 = as<NumericVector>(AllStages["indata3"]);
     Rcpp::NumericVector indata2n = as<NumericVector>(AllStages["indata2n"]);
     Rcpp::NumericVector indata2o = as<NumericVector>(AllStages["indata2o"]);
     Rcpp::NumericVector binwidth3 = as<NumericVector>(AllStages["binwidth"]);
@@ -8086,6 +8073,8 @@ namespace LefkoUtils {
       colnames(out) = out_names;
     }
     NumericVector out_vec(7, 0.0);
+    NumericVector statusterms(28); // Reused, to avoid creating a vector per element
+    std::array<LinearPredictors, 14> predictors; // One per vital rate
     
     arma::mat survtransmat;
     arma::mat fectransmat;
@@ -8113,16 +8102,18 @@ namespace LefkoUtils {
     
     // Loop runs through each line of AllStages, calculates each estimable matrix element
     for(int i = 0; i < n; i++) {
-      out_vec = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0};
+      std::fill(out_vec.begin(), out_vec.end(), 0.0);
+      out_vec(6) = 1.0;
       k = aliveandequal(i);
       mat_predicted = 0.0;
       
       if (err_check) out(i, 6) = 1.0; // Initialization of maturity status probability for typical case
       
-      Rcpp::NumericVector statusterms = {fl1(i), fl2n(i), sz1(i), sz2o(i),
+      const double new_terms[28] = {fl1(i), fl2n(i), sz1(i), sz2o(i),
         szb1(i), szb2o(i), szc1(i), szc2o(i), actualage2(i), inda1, inda2, indb1,
         indb2, indc1, indc2, dens, sz3(i), szb3(i), szc3(i), binwidth3(i),
         binbwidth3(i), bincwidth3(i), anna1, anna2, annb1, annb2, annc1, annc2};
+      std::copy(new_terms, new_terms + 28, statusterms.begin());
       
       if (ovgivent(i) == -1 && indata(i) == 1 && stage2n(i) == stage2o(i)) {
         if ((mat2n(i) == 1 && mat3(i) == 1) || (mat2o(i) == 1 && mat3(i) == 1)) {
@@ -8139,7 +8130,7 @@ namespace LefkoUtils {
               survind, survind_rownames, sizeindzi, sizeind_rownames_zi, false,
               survsigma, grp2o(i), grp1(i), patchnumber, yearnumber, 4, 1, exp_tol,
               theta_tol, ipm_cdf, matrixformat, fecmod, repentry(i), negfec,
-              stage2n(i), nostages, 0);
+              stage2n(i), nostages, 0, &predictors[0]);
             out_vec(0) = out_vec(0) * vr1_dcorr;
           } else {
             out_vec(0) = survcoefs(0);
@@ -8157,7 +8148,7 @@ namespace LefkoUtils {
               obsind, obsind_rownames, sizeindzi, sizeind_rownames_zi, false,
               obssigma, grp2o(i), grp1(i), patchnumber, yearnumber, 4, 2, exp_tol,
               theta_tol, ipm_cdf, matrixformat, fecmod, repentry(i), negfec,
-              stage2n(i), nostages, 0);
+              stage2n(i), nostages, 0, &predictors[1]);
             out_vec(1) = out_vec(1) * vr2_dcorr;
             
           } else {
@@ -8182,7 +8173,7 @@ namespace LefkoUtils {
                 sizeind_rownames_zi, used_sizezero, sizesigma, grp2o(i), grp1(i),
                 patchnumber, yearnumber, sizedist, 3, exp_tol, theta_tol, ipm_cdf,
                 matrixformat, fecmod, repentry(i), negfec, stage2n(i), nostages,
-                sizetrunc);
+                sizetrunc, &predictors[2]);
               out_vec(3) = out_vec(3) * vr3_dcorr;
                 
             } else {
@@ -8205,7 +8196,7 @@ namespace LefkoUtils {
                 sizebind_rownames, sizebindzi, sizebind_rownames_zi, used_sizebzero,
                 sizebsigma, grp2o(i), grp1(i), patchnumber, yearnumber, sizebdist,
                 4, exp_tol, theta_tol, ipm_cdf, matrixformat, fecmod, repentry(i),
-                negfec, stage2n(i), nostages, sizebtrunc);
+                negfec, stage2n(i), nostages, sizebtrunc, &predictors[3]);
               out_vec(4) = out_vec(4) * vr4_dcorr;
             } else {
               out_vec(4) = 1.0;
@@ -8227,7 +8218,7 @@ namespace LefkoUtils {
                 sizecind_rownames, sizecindzi, sizecind_rownames_zi, used_sizeczero,
                 sizecsigma, grp2o(i), grp1(i), patchnumber, yearnumber, sizecdist,
                 5, exp_tol, theta_tol, ipm_cdf, matrixformat, fecmod, repentry(i),
-                negfec, stage2n(i), nostages, sizectrunc);
+                negfec, stage2n(i), nostages, sizectrunc, &predictors[4]);
               out_vec(5) = out_vec(5) * vr5_dcorr;
             } else {
               out_vec(5) = 1.0;
@@ -8245,7 +8236,8 @@ namespace LefkoUtils {
                 dud_yearzi, dud_patchzi, repstind, repstind_rownames, sizeindzi,
                 sizeind_rownames_zi, false, repstsigma, grp2o(i), grp1(i),
                 patchnumber, yearnumber, 4, 6, exp_tol, theta_tol, ipm_cdf,
-                matrixformat, fecmod, repentry(i), negfec, stage2n(i), nostages, 0);
+                matrixformat, fecmod, repentry(i), negfec, stage2n(i), nostages,
+                0, &predictors[5]);
               out_vec(2) = out_vec(2) * vr6_dcorr;
                 
               if (fl3(i) == 0) {
@@ -8290,8 +8282,11 @@ namespace LefkoUtils {
             out_vec(4) * out_vec(5) * out_vec(6);
           }
           
-        } else if (immat2n(i) == 1 && immat1(i) == 1 && jsurv_coefsadded != 0.0) {
-          // Juvenile to adult transitions
+        } else if (immat2n(i) == 1 && (immat1(i) == 1 || matrixformat > 2) &&
+            indata3(i) == 1 && indata2n(i) == 1 && jsurv_coefsadded != 0.0) {
+          // Transitions from juvenile stages. Status in time t-1 only exists in
+          // historical MPMs (matrix formats 1 and 2). Stages are checked against the
+          // dataset here because indata is always 1 in age-by-stage MPMs.
           if (jmatstdist < 5) {
             mat_predicted = preouterator(jmatstproxy, jmatstcoefs, rand_index,
               dev_terms, vital_year, vital_patch, chosen_r2inda, chosen_r1inda,
@@ -8301,9 +8296,9 @@ namespace LefkoUtils {
               statusterms, jmatstgroups2, jmatstgroups1, dud_groups2zi,
               dud_groups1zi, dud_yearzi, dud_patchzi, jmatstind,
               jmatstind_rownames, jsizeindzi, jsizeind_rownames_zi, false,
-              jmatstsigma, grp2o(i), grp1(i), patchnumber, yearnumber, 4, 21,
+              jmatstsigma, grp2o(i), grp1(i), patchnumber, yearnumber, 4, 14,
               exp_tol, theta_tol, ipm_cdf, matrixformat, fecmod, repentry(i),
-              negfec, stage2n(i), nostages, 0);
+              negfec, stage2n(i), nostages, 0, &predictors[13]);
             mat_predicted = mat_predicted * vr14_dcorr;
             
             if (mat3(i) > 0.5) {
@@ -8331,7 +8326,7 @@ namespace LefkoUtils {
               jsurvind_rownames, jsizeindzi, jsizeind_rownames_zi, false,
               jsurvsigma, grp2o(i), grp1(i), patchnumber, yearnumber, 4, 8,
               exp_tol, theta_tol, ipm_cdf, matrixformat, fecmod, repentry(i),
-              negfec, stage2n(i), nostages, 0);
+              negfec, stage2n(i), nostages, 0, &predictors[7]);
             out_vec(0) = out_vec(0) * vr8_dcorr;
           } else {
             out_vec(0) = jsurvcoefs(0);
@@ -8350,7 +8345,7 @@ namespace LefkoUtils {
               jsizeindzi, jsizeind_rownames_zi, false, jobssigma, grp2o(i),
               grp1(i), patchnumber, yearnumber, 4, 9, exp_tol, theta_tol,
               ipm_cdf, matrixformat, fecmod, repentry(i), negfec, stage2n(i),
-              nostages, 0);
+              nostages, 0, &predictors[8]);
             out_vec(1) = out_vec(1) * vr9_dcorr;
           } else {
             out_vec(1) = jobscoefs(0);
@@ -8370,7 +8365,8 @@ namespace LefkoUtils {
                 jsizeind_rownames, jsizeindzi, jsizeind_rownames_zi, jsizezero,
                 jsizesigma, grp2o(i), grp1(i), patchnumber, yearnumber,
                 sizedist, 10, exp_tol, theta_tol, ipm_cdf, matrixformat, fecmod,
-                repentry(i), negfec, stage2n(i), nostages, jsizetrunc);
+                repentry(i), negfec, stage2n(i), nostages, jsizetrunc,
+                &predictors[9]);
               out_vec(3) = out_vec(3) * vr10_dcorr;
             } else {
               out_vec(3) = 1.0;
@@ -8390,7 +8386,7 @@ namespace LefkoUtils {
                 jsizebzero, jsizebsigma, grp2o(i), grp1(i), patchnumber,
                 yearnumber, sizebdist, 11, exp_tol, theta_tol, ipm_cdf,
                 matrixformat, fecmod, repentry(i), negfec, stage2n(i), nostages,
-                jsizebtrunc);
+                jsizebtrunc, &predictors[10]);
               out_vec(4) = out_vec(4) * vr11_dcorr;
             } else {
               out_vec(4) = 1.0;
@@ -8410,7 +8406,7 @@ namespace LefkoUtils {
                 jsizeczero, jsizecsigma, grp2o(i), grp1(i), patchnumber,
                 yearnumber, sizecdist, 12, exp_tol, theta_tol, ipm_cdf,
                 matrixformat, fecmod, repentry(i), negfec, stage2n(i), nostages,
-                jsizectrunc);
+                jsizectrunc, &predictors[11]);
               out_vec(5) = out_vec(5) * vr12_dcorr;
             } else {
               out_vec(5) = 1.0;
@@ -8429,7 +8425,7 @@ namespace LefkoUtils {
                 jrepstind, jrepstind_rownames, jsizeindzi, jsizeind_rownames_zi,
                 false, jrepstsigma, grp2o(i), grp1(i), patchnumber, yearnumber,
                 4, 13, exp_tol, theta_tol, ipm_cdf, matrixformat, fecmod,
-                repentry(i), negfec, stage2n(i), nostages, 0);
+                repentry(i), negfec, stage2n(i), nostages, 0, &predictors[12]);
               out_vec(2) = out_vec(2) * vr13_dcorr;
                 
               if (fl3(i) == 0) {
@@ -8455,7 +8451,6 @@ namespace LefkoUtils {
             out_vec(3) = 1.0;
             out_vec(4) = 1.0;
             out_vec(5) = 1.0;
-            out_vec(6) = 1.0;
             
             if (err_check) {
               out(i, 1) = out_vec(1);
@@ -8499,7 +8494,7 @@ namespace LefkoUtils {
               fecind_rownames_zi, feczero, fecsigma, grp2o(i), grp1(i),
               patchnumber, yearnumber, fecdist, 7, exp_tol, theta_tol, ipm_cdf,
               matrixformat, fecmod, repentry(i), negfec, stage2n(i), nostages,
-              fectrunc);
+              fectrunc, &predictors[6]);
             fectransmat(k) = fectransmat(k) * vr7_dcorr;
           } else {
             fectransmat_sp(k) = preouterator(fecproxy, feccoefs, rand_index,
@@ -8512,7 +8507,7 @@ namespace LefkoUtils {
               fecind_rownames_zi, feczero, fecsigma, grp2o(i), grp1(i),
               patchnumber, yearnumber, fecdist, 7, exp_tol, theta_tol, ipm_cdf,
               matrixformat, fecmod, repentry(i), negfec, stage2n(i), nostages,
-              fectrunc);
+              fectrunc, &predictors[6]);
             fectransmat_sp(k) = fectransmat_sp(k) * vr7_dcorr;
           }
           

@@ -313,6 +313,9 @@
 #' and diagnostic messages will be displayed. If set to \code{"partial"}, then
 #' only messages related to transitions between different vital rate models will
 #' be displayed. Defaults to \code{FALSE}.
+#' @param cores The number of processor cores to use in model selection. If
+#' greater than \code{1}, then the models compared in each dredge are fit in
+#' parallel. Does not alter the models chosen. Defaults to \code{1}.
 #' 
 #' @return This function yields an object of class \code{lefkoMod}, or a list of
 #' class \code{lefkoModList} if the data entered is of class \code{hfvlist}.
@@ -638,7 +641,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   test.indcovc = FALSE, annucova = NA, annucovb = NA, annucovc = NA,
   test.annucova = FALSE, test.annucovb = FALSE, test.annucovc = FALSE,
   test.group = FALSE, show.model.tables = TRUE, global.only = FALSE,
-  accuracy = TRUE, data_out = TRUE, quiet = FALSE) {
+  accuracy = TRUE, data_out = TRUE, quiet = FALSE, cores = 1) {
   
   censor1 <- censor2 <- censor3 <- subdata <- NULL
   surv.data <- obs.data <- size.data <- repst.data <- fec.data <- NULL
@@ -668,6 +671,18 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   
   if (length(zi.random) != 1 || !is.logical(zi.random) || is.na(zi.random)) {
     stop("Option zi.random must be TRUE or FALSE.", call. = FALSE)
+  }
+  
+  if (length(cores) != 1 || !is.numeric(cores) || is.na(cores) || cores < 1 ||
+      cores != round(cores)) {
+    stop("Option cores must be a single positive integer.", call. = FALSE)
+  }
+  
+  dredge_cluster <- NULL
+  if (cores > 1) {
+    dredge_cluster <- parallel::makePSOCKcluster(cores)
+    on.exit(parallel::stopCluster(dredge_cluster), add = TRUE)
+    parallel::clusterCall(dredge_cluster, .libPaths, .libPaths())
   }
   
   # Random vars: indiv, year, patch, inda, indb, indc
@@ -2010,7 +2025,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           alt_nocovsformula = formulae$nocovs.alternate$full.surv.model,
           alt_glmformula = formulae$glm.alternate$full.surv.model,
           extra_fac = extra_factors[1], noterms = nosurvterms, null_model = FALSE,
-          random_cats = ran_vars, sole_indivs = surv.sole, zi.random = zi.random)
+          random_cats = ran_vars, sole_indivs = surv.sole, zi.random = zi.random,
+          dredge_cluster = dredge_cluster)
         
         surv.global.model <- surv.global.list$model
         surv.ind <- surv.global.list$ind
@@ -2079,7 +2095,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           alt_nocovsformula = formulae$nocovs.alternate$full.obs.model,
           alt_glmformula = formulae$glm.alternate$full.obs.model,
           extra_fac = extra_factors[2], noterms = noobsterms, null_model = FALSE,
-          random_cats = ran_vars, sole_indivs = obs.sole, zi.random = zi.random)
+          random_cats = ran_vars, sole_indivs = obs.sole, zi.random = zi.random,
+          dredge_cluster = dredge_cluster)
         
         obs.global.model <- obs.global.list$model
         obs.ind <- obs.global.list$ind
@@ -2183,7 +2200,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.size.model,
         alt_glmformula = formulae$glm.alternate$full.size.model,
         extra_fac = extra_factors[3], noterms = nosizeterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = size.sole, zi.random = zi.random)
+        random_cats = ran_vars, sole_indivs = size.sole, zi.random = zi.random,
+        dredge_cluster = dredge_cluster)
       
       size.global.model <- size.global.list$model
       size.ind <- size.global.list$ind
@@ -2254,7 +2272,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.sizeb.model,
         alt_glmformula = formulae$glm.alternate$full.sizeb.model,
         extra_fac = extra_factors[4], noterms = nosizebterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = sizeb.sole, zi.random = zi.random)
+        random_cats = ran_vars, sole_indivs = sizeb.sole, zi.random = zi.random,
+        dredge_cluster = dredge_cluster)
       
       sizeb.global.model <- sizeb.global.list$model
       sizeb.ind <- sizeb.global.list$ind
@@ -2325,7 +2344,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.sizec.model,
         alt_glmformula = formulae$glm.alternate$full.sizec.model,
         extra_fac = extra_factors[5], noterms = nosizecterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = sizec.sole, zi.random = zi.random)
+        random_cats = ran_vars, sole_indivs = sizec.sole, zi.random = zi.random,
+        dredge_cluster = dredge_cluster)
       
       sizec.global.model <- sizec.global.list$model
       sizec.ind <- sizec.global.list$ind
@@ -2383,7 +2403,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
           alt_nocovsformula = formulae$nocovs.alternate$full.repst.model,
           alt_glmformula = formulae$glm.alternate$full.repst.model,
           extra_fac = extra_factors[6], noterms = norepstterms, null_model = FALSE,
-          random_cats = ran_vars, sole_indivs = repst.sole, zi.random = zi.random)
+          random_cats = ran_vars, sole_indivs = repst.sole, zi.random = zi.random,
+          dredge_cluster = dredge_cluster)
         
         repst.global.model <- repst.global.list$model
         repst.ind <- repst.global.list$ind
@@ -2490,7 +2511,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = formulae$nocovs.alternate$full.fec.model,
         alt_glmformula = formulae$glm.alternate$full.fec.model,
         extra_fac = extra_factors[7], noterms = nofecterms, null_model = TRUE,
-        random_cats = ran_vars, sole_indivs = fec.sole, zi.random = zi.random)
+        random_cats = ran_vars, sole_indivs = fec.sole, zi.random = zi.random,
+        dredge_cluster = dredge_cluster)
       
       fec.global.model <- fec.global.list$model
       fec.ind <- fec.global.list$ind
@@ -2627,7 +2649,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.surv.model,
             alt_glmformula = formulae$glm.alternate$juv.surv.model,
             extra_fac = extra_factors[8], noterms = nojsurvterms, null_model = FALSE,
-            random_cats = ran_vars, sole_indivs = juvsurv.sole, zi.random = zi.random)
+            random_cats = ran_vars, sole_indivs = juvsurv.sole, zi.random = zi.random,
+            dredge_cluster = dredge_cluster)
           
           juv.surv.global.model <- juv.surv.global.list$model
           juvsurv.ind <- juv.surv.global.list$ind
@@ -2693,7 +2716,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
               alt_nocovsformula = formulae$nocovs.alternate$juv.matst.model,
               alt_glmformula = formulae$glm.alternate$juv.matst.model,
               extra_fac = extra_factors[14], noterms = nojmatstterms, null_model = FALSE,
-              random_cats = ran_vars, sole_indivs = juvmatst.sole, zi.random = zi.random)
+              random_cats = ran_vars, sole_indivs = juvmatst.sole, zi.random = zi.random,
+              dredge_cluster = dredge_cluster)
             
             juv.matst.global.model <- juv.matst.global.list$model
             juvmatst.ind <- juv.matst.global.list$ind
@@ -2785,7 +2809,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.obs.model,
             alt_glmformula = formulae$glm.alternate$juv.obs.model,
             extra_fac = extra_factors[9], noterms = nojobsterms, null_model = FALSE,
-            random_cats = ran_vars, sole_indivs = juvobs.sole, zi.random = zi.random)
+            random_cats = ran_vars, sole_indivs = juvobs.sole, zi.random = zi.random,
+            dredge_cluster = dredge_cluster)
           
           juv.obs.global.model <- juv.obs.global.list$model
           juvobs.ind <- juv.obs.global.list$ind
@@ -2902,7 +2927,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.size.model,
             alt_glmformula = formulae$glm.alternate$juv.size.model,
             extra_fac = extra_factors[10], noterms = nojsizeterms, null_model = TRUE,
-            random_cats = ran_vars, sole_indivs = juvsize.sole, zi.random = zi.random)
+            random_cats = ran_vars, sole_indivs = juvsize.sole, zi.random = zi.random,
+            dredge_cluster = dredge_cluster)
           
           juv.size.global.model <- juv.size.global.list$model
           juvsize.ind <- juv.size.global.list$ind
@@ -2979,7 +3005,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.sizeb.model,
             alt_glmformula = formulae$glm.alternate$juv.sizeb.model,
             extra_fac = extra_factors[11], noterms = nojsizebterms, null_model = TRUE,
-            random_cats = ran_vars, sole_indivs = juvsizeb.sole, zi.random = zi.random)
+            random_cats = ran_vars, sole_indivs = juvsizeb.sole, zi.random = zi.random,
+            dredge_cluster = dredge_cluster)
           
           juv.sizeb.global.model <- juv.sizeb.global.list$model
           juvsizeb.ind <- juv.sizeb.global.list$ind
@@ -3057,7 +3084,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.sizec.model,
             alt_glmformula = formulae$glm.alternate$juv.sizec.model,
             extra_fac = extra_factors[12], noterms = nojsizecterms, null_model = TRUE,
-            random_cats = ran_vars, sole_indivs = juvsizec.sole, zi.random = zi.random)
+            random_cats = ran_vars, sole_indivs = juvsizec.sole, zi.random = zi.random,
+            dredge_cluster = dredge_cluster)
           
           juv.sizec.global.model <- juv.sizec.global.list$model
           juvsizec.ind <- juv.sizec.global.list$ind
@@ -3156,7 +3184,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
             alt_nocovsformula = formulae$nocovs.alternate$juv.repst.model,
             alt_glmformula = formulae$glm.alternate$juv.repst.model,
             extra_fac = extra_factors[13], noterms = nojrepstterms, null_model = FALSE,
-            random_cats = ran_vars, sole_indivs = juvrepst.sole, zi.random = zi.random)
+            random_cats = ran_vars, sole_indivs = juvrepst.sole, zi.random = zi.random,
+            dredge_cluster = dredge_cluster)
           
           juv.repst.global.model <- juv.repst.global.list$model
           juvrepst.ind <- juv.repst.global.list$ind
@@ -3496,6 +3525,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
 #' conditional count component. If \code{FALSE}, the zero-inflation component
 #' includes only the fixed terms of the count component, which often fits more
 #' reliably when data are limited. Defaults to \code{TRUE}.
+#' @param dredge_cluster A cluster created with package \code{parallel}, used to
+#' fit the models in each dredge, or \code{NULL} to fit them one at a time.
 #'
 #' @return Outputs a list containing a global model, the number of individuals
 #' and transitions used in modeling, the best-fit model, the null model
@@ -3509,7 +3540,7 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   bestfit = "AICc&k", correction.patch, correction.year, correction.indiv,
   alt_formula, alt_nocovsformula, alt_glmformula, extra_fac, noterms,
   null_model = FALSE, random_cats, sole_indivs = 0, zi.random = TRUE,
-  indiv_retry = FALSE) {
+  indiv_retry = FALSE, dredge_cluster = NULL) {
   
   old <- options()
   on.exit(options(old))
@@ -3918,12 +3949,41 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
       
       if (usedformula != 1) {
         options(na.action = "na.fail")
+        
+        # Models are fit in parallel by substituting the modeling function
+        dredged.model <- global.model
+        original_function <- NULL
+        if (!is.null(dredge_cluster)) {
+          original_function <- stats::getCall(global.model)[[1]]
+          dredge_calls <- try(suppressWarnings(suppressMessages(MuMIn::dredge(global.model,
+            rank = criterion, evaluate = FALSE))), silent = TRUE)
+          
+          if (is(dredge_calls, "try-error") || length(dredge_calls) < 2) {
+            original_function <- NULL
+          } else {
+            fit_in_parallel <- .parallel_fitter(dredge_calls, original_function,
+              subdata, dredge_cluster)
+            dredged.model <- .swap_function(global.model, quote(fit_in_parallel))
+          }
+        }
+        
         if (!quiet) {
-          model_table <- try(MuMIn::dredge(global.model, rank = criterion), silent = FALSE)
+          model_table <- try(MuMIn::dredge(dredged.model, rank = criterion), silent = FALSE)
         } else {
-          model_table <- suppressWarnings(suppressMessages(try(MuMIn::dredge(global.model, 
+          model_table <- suppressWarnings(suppressMessages(try(MuMIn::dredge(dredged.model,
                    rank = criterion), silent = TRUE)))
         }
+        
+        if (!is.null(original_function) && !is(model_table, "try-error")) {
+          attr(model_table, "model.calls") <- lapply(attr(model_table, "model.calls"),
+            function(X) {
+              X[[1]] <- original_function
+              X
+            })
+          attr(model_table, "global") <- global.model
+          attr(model_table, "global.call")[[1]] <- original_function
+        }
+        
         null_model_num <- try(which(model_table$df == min(model_table$df))[1])
         if (is(null_model_num, "try-error")) {
           stop("Currently used model cannot be run. Try running with fewer parameters.", call. = FALSE)
@@ -4075,7 +4135,8 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
         alt_nocovsformula = noind_set[[4]], alt_glmformula = noind_set[[3]],
         extra_fac = extra_fac, noterms = noterms, null_model = null_model,
         random_cats = random_cats, sole_indivs = sole_indivs,
-        zi.random = zi.random, indiv_retry = TRUE))
+        zi.random = zi.random, indiv_retry = TRUE,
+        dredge_cluster = dredge_cluster))
     }
   }
   
@@ -4084,6 +4145,115 @@ modelsearch <- function(data, stageframe = NULL, historical = TRUE,
   
   return(output)
 }
+
+#' Swap the Function in the Call Held by a Model
+#' 
+#' Function \code{.swap_function()} changes the function called in the call
+#' held within a fitted model, whether an S4 or S3 object.
+#' 
+#' @name .swap_function
+#' 
+#' @param model A fitted model.
+#' @param new_function The function name, as a symbol or call.
+#' 
+#' @return The same model, with an altered call.
+#' 
+#' @keywords internal
+#' @noRd
+.swap_function <- function(model, new_function) {
+  if (isS4(model)) {
+    model@call[[1]] <- new_function
+  } else {
+    model$call[[1]] <- new_function
+  }
+  
+  return(model)
+}
+
+#' Create a Modeling Function That Fits Models in Parallel
+#' 
+#' Function \code{.parallel_fitter()} creates a function that can take the place
+#' of a modeling function in \code{\link[MuMIn]{dredge}()}. When a model is
+#' requested, it is fit in parallel together with the models due to be requested
+#' next. Warnings and errors are passed on when each model is requested.
+#' 
+#' @name .parallel_fitter
+#' 
+#' @param dredge_calls The list of calls to be run, in order, as produced by
+#' \code{\link[MuMIn]{dredge}()} with \code{evaluate = FALSE}.
+#' @param original_function The original modeling function, as a symbol or call.
+#' @param subdata The data frame used in modeling.
+#' @param dredge_cluster A cluster created with package \code{parallel}.
+#' 
+#' @return A function with the same arguments as the original function.
+#' 
+#' @keywords internal
+#' @noRd
+.parallel_fitter <- function(dredge_calls, original_function, subdata,
+  dredge_cluster) {
+  
+  formula_key <- function(X) {paste(deparse(X, width.cutoff = 500L), collapse = " ")}
+  
+  # Formulae must not carry the workspace, or it would be sent with each model
+  dredge_calls <- lapply(dredge_calls, function(X) {
+    X$formula <- eval(X$formula)
+    environment(X$formula) <- globalenv()
+    X$data <- quote(lefko3_dredge_data)
+    X
+  })
+  call_keys <- vapply(dredge_calls, function(X) {formula_key(X$formula)}, "")
+  
+  parallel::clusterCall(dredge_cluster, .prepare_worker, subdata)
+  batch_size <- 4 * length(dredge_cluster)
+  fits <- list()
+  
+  fitter <- function() {
+    current_call <- match.call()
+    current_key <- formula_key(eval(current_call$formula, parent.frame()))
+    
+    if (is.null(fits[[current_key]])) {
+      current_number <- match(current_key, call_keys)
+      
+      if (is.na(current_number)) { # Not expected, so fit as usual
+        current_call[[1]] <- original_function
+        return(eval(current_call, parent.frame()))
+      }
+      batch <- seq(current_number, min(current_number + batch_size - 1,
+        length(dredge_calls)))
+      fits <<- stats::setNames(parallel::clusterApplyLB(dredge_cluster,
+        dredge_calls[batch], .fit_on_worker), call_keys[batch])
+    }
+    
+    current_fit <- fits[[current_key]]
+    for (i in current_fit$warnings) warning(i)
+    if (is(current_fit$model, "error")) stop(current_fit$model)
+    
+    return(current_fit$model)
+  }
+  formals(fitter) <- formals(eval(original_function))
+  
+  return(fitter)
+}
+
+# Functions run on each worker. They must not carry the workspace of the package.
+.prepare_worker <- function(subdata) {
+  options(na.action = "na.fail")
+  assign("lefko3_dredge_data", subdata, envir = globalenv())
+  invisible(NULL)
+}
+environment(.prepare_worker) <- globalenv()
+
+.fit_on_worker <- function(model_call) {
+  caught <- list()
+  model <- withCallingHandlers(tryCatch(eval(model_call, globalenv()),
+    error = function(e) e), warning = function(w) {
+      caught[[length(caught) + 1]] <<- w
+      invokeRestart("muffleWarning")
+    })
+  
+  list(model = model, warnings = caught)
+}
+environment(.fit_on_worker) <- globalenv()
 
 #' Remove the Individual Identity Term From a Model Formula
 #' 

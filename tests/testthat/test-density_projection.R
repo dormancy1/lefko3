@@ -99,3 +99,52 @@ test_that("substoch = 2 caps survival, excluding fecundity", {
     start_vec = start, quiet = TRUE))$projection[[1]][[1]][, 2]
   expect_equal(N[4:6], c(0, 30, 60))
 })
+
+test_that("density dependent matrices are restored between time steps", {
+  # Cyclical projection of two matrices, compared with one step at a time
+  two <- age_mpm
+  for (i in c("A", "U", "F")) two[[i]] <- list(age_mpm[[i]][[1]],
+    age_mpm[[i]][[1]] * 0.8)
+  two$labels <- data.frame(pop = 1, patch = 1, year2 = 1:2)
+  dd <- quiet(density_input(two, stage3 = "SD", stage2 = "FL", alpha = 0.9,
+    beta = 0.0005, type = 2))
+  cells <- cbind(1, which(stages == "FL"))
+  
+  expected <- matrix(10, 9, 1)
+  for (i in 1:6) {
+    m <- if (i %% 2 == 1) 1 else 2
+    expected <- cbind(expected, direct_projection(two$A[[m]], two$U[[m]], cells,
+      0.9, 0.0005, 2, expected[, i], 1)[, 2])
+  }
+  sparse_two <- two
+  for (i in c("A", "U", "F")) sparse_two[[i]] <- lapply(two[[i]], function(X) {
+    as(as(X, "generalMatrix"), "CsparseMatrix")})
+  
+  for (mpm in list(two, sparse_two)) {
+    x <- quiet(projection3(mpm, times = 6, density = dd, start_vec = rep(10, 9)))
+    expect_equal(unname(x$projection[[1]][[1]]), unname(expected))
+  }
+})
+
+test_that("replicates and patches are kept in order in projections", {
+  two <- age_mpm
+  for (i in c("A", "U", "F")) two[[i]] <- list(age_mpm[[i]][[1]],
+    age_mpm[[i]][[1]] * 0.8)
+  two$labels <- data.frame(pop = "x", patch = c("b", "a"), year2 = 1)
+  sparse_two <- two
+  for (i in c("A", "U", "F")) sparse_two[[i]] <- lapply(two[[i]], function(X) {
+    as(as(X, "generalMatrix"), "CsparseMatrix")})
+  
+  for (mpm in list(two, sparse_two)) {
+    x <- quiet(projection3(mpm, times = 3, nreps = 3, start_vec = rep(10, 9)))
+    expect_equal(as.character(x$labels$patch), c("a", "b", "0"))
+    A <- list(two$A[[2]], two$A[[1]], (two$A[[1]] + two$A[[2]]) / 2)
+    for (i in 1:3) {
+      n <- rep(10, 9)
+      for (j in 1:3) n <- as.vector(A[[i]] %*% n)
+      for (rep in 1:3) {
+        expect_equal(unname(x$projection[[i]][[rep]][, 4]), n)
+      }
+    }
+  }
+})
