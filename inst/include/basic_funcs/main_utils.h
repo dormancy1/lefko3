@@ -8110,6 +8110,18 @@ namespace LefkoUtils {
     
     double fec_addedcoefs = sum(feccoefs);
     double jsurv_coefsadded = sum(jsurvcoefs);
+    
+    // If no juvenile vital rate was modeled, then all are constants equal to 1, and
+    // transitions from juvenile stages can only come from the supplement
+    bool juv_modeled {false};
+    NumericVector juv_coefs[7] = {jsurvcoefs, jobscoefs, jsizecoefs, jsizebcoefs,
+      jsizeccoefs, jrepstcoefs, jmatstcoefs};
+    int juv_dists[7] = {jsurvdist, jobsdist, jsizedist, jsizebdist, jsizecdist,
+      jrepstdist, jmatstdist};
+    for (int juv_i = 0; juv_i < 7; juv_i++) {
+      if (juv_dists[juv_i] < 5 || sum(juv_coefs[juv_i]) != 1.0) juv_modeled = true;
+    }
+    
     double mat_predicted {0.0};
     unsigned int k {0};
     
@@ -8296,7 +8308,8 @@ namespace LefkoUtils {
           }
           
         } else if (immat2n(i) == 1 && (immat1(i) == 1 || matrixformat > 2) &&
-            indata3(i) == 1 && indata2n(i) == 1 && jsurv_coefsadded != 0.0) {
+            indata3(i) == 1 && indata2n(i) == 1 && jsurv_coefsadded != 0.0 &&
+            juv_modeled) {
           // Transitions from juvenile stages. Status in time t-1 only exists in
           // historical MPMs (matrix formats 1 and 2). Stages are checked against the
           // dataset here because indata is always 1 in age-by-stage MPMs.

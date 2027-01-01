@@ -7,6 +7,12 @@
   predict(). Previously, such terms in lm and glm models led to matrices filled
   with NaN.
 
+* Survival-transitions from juvenile stages are now set to 0 in function-based
+  MPMs if no juvenile vital rates were modeled, unless given in a supplement. In
+  version 7.0.0, ahistorical and age-by-stage MPMs in such cases had transitions
+  to some mature stages with a probability of 1. Historical MPMs had the same
+  issue in earlier versions, for individuals juvenile in both times t and t-1.
+
 # lefko3 7.0.0 (2026-12-30)
 
 ## NEW FEATURES

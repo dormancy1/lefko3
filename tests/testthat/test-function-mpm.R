@@ -149,3 +149,39 @@ test_that("juvenile transitions are included in all function-based MPMs", {
     expect_gt(sum(U[, stage == "J1"]), 0)
   }
 })
+
+test_that("juvenile transitions are 0 if juvenile vital rates were not modeled", {
+  sf <- suppressWarnings(sf_create(sizes = c(0, 1, 2, 3),
+    stagenames = c("J", "A1", "A2", "A3"), repstatus = c(0, 0, 0, 1),
+    obsstatus = rep(1, 4), matstatus = c(0, 1, 1, 1), immstatus = c(1, 0, 0, 0),
+    propstatus = c(1, 0, 0, 0), indataset = rep(1, 4),
+    binhalfwidth = rep(0.5, 4)))
+  # As in modelsearch(), all juvenile models equal 1 if not estimated
+  v <- vrm_import(years = 1:2, dist.fec = "poisson", use.juv = TRUE)
+  v$dist_frame$dist[8:14] <- "constant"
+  v$vrm_frame$surv[1] <- 1
+  v$vrm_frame$obs[1] <- v$vrm_frame$repst[1] <- 1
+  v$vrm_frame$sizea[1:2] <- c(1, 0.5)
+  for (i in c("jsurv", "jobs", "jsizea", "jsizeb", "jsizec", "jrepst", "jmatst")) {
+    v$vrm_frame[[i]][1] <- 1
+  }
+  supp <- function(hist) supplemental(stage3 = c("A1", "J"), stage2 = c("J", "rep"),
+    stage1 = if (hist) c("J", "all") else NA, givenrate = c(0.3, NA),
+    multiplier = c(NA, 1), type = c(1, 3), stageframe = sf, historical = hist)
+  
+  U2 <- suppressWarnings(as.matrix(flefko2(year = 1, stageframe = sf,
+    modelsuite = v, supplement = supp(FALSE))$U[[1]]))
+  expect_equal(unname(U2[, 1]), c(0, 0.3, 0, 0))
+  expect_gt(min(colSums(U2)[3:4]), 0)
+  
+  a <- suppressWarnings(aflefko2(year = 1, stageframe = sf, modelsuite = v,
+    supplement = supp(FALSE), final_age = 3))
+  juvs <- which(a$agestages$stage == "J")
+  expect_lte(max(colSums(as.matrix(a$U[[1]]))[juvs]), 0.3)
+  
+  h <- suppressWarnings(flefko3(year = 1, stageframe = sf, modelsuite = v,
+    supplement = supp(TRUE)))
+  column <- which(h$hstages$stage_2 == "J" & h$hstages$stage_1 == "J")
+  expect_equal(sum(as.matrix(h$U[[1]])[, column]), 0.3)
+})
+
