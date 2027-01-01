@@ -16,6 +16,11 @@
   monitoring occasion used in each projected time, so projections longer than the
   dataset reused the first values, and values for later times were ignored.
 
+* Supplement tables now use all stages in a stage group (e.g. "rep" or "mat") given
+  in stage3, stage2, or stage1 when a single stage is given as its proxy in
+  eststage3, eststage2, or eststage1. Previously, only the first stage in the group
+  was used, and no transitions were set for the others.
+
 * Coefficients that could not be estimated (given as NA) in vital rate models are
   now treated as 0 in function-based MPMs and projections, as in function
   predict(). Previously, such terms in lm and glm models led to matrices filled

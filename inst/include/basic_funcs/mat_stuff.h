@@ -1813,6 +1813,8 @@ namespace LefkoMats {
             s3_planned(i) = ests3_calls(i);
           } else if (s3_calls(i) > 1 && ests3_calls(i) > 1) {
             throw Rcpp::exception(eat_my_shorts_gse.get_cstring(), false);
+          } else if (s3_calls(i) > 1) {
+            s3_planned(i) = s3_calls(i);
           }
         } else {
           s3_planned(i) = s3_calls(i);
@@ -1827,6 +1829,8 @@ namespace LefkoMats {
             s2_planned(i) = ests2_calls(i);
           } else if (s2_calls(i) > 1 && ests2_calls(i) > 1) {
             throw Rcpp::exception(eat_my_shorts_gse.get_cstring(), false);
+          } else if (s2_calls(i) > 1) {
+            s2_planned(i) = s2_calls(i);
           }
         } else {
           s2_planned(i) = s2_calls(i);
@@ -1841,6 +1845,8 @@ namespace LefkoMats {
             s1_planned(i) = ests1_calls(i);
           } else if (s1_calls(i) > 1 && ests1_calls(i) > 1) {
             throw Rcpp::exception(eat_my_shorts_gse.get_cstring(), false);
+          } else if (s1_calls(i) > 1) {
+            s1_planned(i) = s1_calls(i);
           }
         } else if (historical) {
           s1_planned(i) = s1_calls(i);
