@@ -4116,11 +4116,15 @@ List mothermccooney(const DataFrame& listofyears, const List& modelsuite,
 //' @param ind_terms An optional data frame with 3 columns and \code{times} rows
 //' giving the values of individual covariates a, b, and c, respectively, for
 //' each projected time. Unused terms must be set to \code{0} (use of \code{NA}
-//' will produce errors).
+//' will produce errors). In historical projections, an extra first row may be
+//' added to give the values at time \emph{t}-1 in the first projected time,
+//' which are otherwise set to \code{0}.
 //' @param ann_terms An optional data frame with 3 columns and \code{times} rows
 //' giving the values of annual covariates a, b, and c, respectively, for each
 //' projected time. Unused terms must be set to \code{0} (use of \code{NA} will
-//' produce errors).
+//' produce errors). In historical projections, an extra first row may be added
+//' to give the values at time \emph{t}-1 in the first projected time, which are
+//' otherwise set to \code{0}.
 //' @param dev_terms An optional data frame with 14 columns and \code{times}
 //' rows showing the values of the deviation terms to be added to each linear
 //' vital rate. The column order should be: 1: survival, 2: observation, 3:
@@ -6067,17 +6071,29 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
   
   // Ind_terms data frame
   NumericVector f2_inda_values(num_years);
+  NumericVector f2_inda_times(times);
   NumericVector f2_indb_values(num_years);
+  NumericVector f2_indb_times(times);
   NumericVector f2_indc_values(num_years);
+  NumericVector f2_indc_times(times);
   NumericVector f1_inda_values(num_years);
+  NumericVector f1_inda_times(times);
   NumericVector f1_indb_values(num_years);
+  NumericVector f1_indb_times(times);
   NumericVector f1_indc_values(num_years);
+  NumericVector f1_indc_times(times);
   CharacterVector r2_inda_values(num_years);
+  CharacterVector r2_inda_times(times);
   CharacterVector r2_indb_values(num_years);
+  CharacterVector r2_indb_times(times);
   CharacterVector r2_indc_values(num_years);
+  CharacterVector r2_indc_times(times);
   CharacterVector r1_inda_values(num_years);
+  CharacterVector r1_inda_times(times);
   CharacterVector r1_indb_values(num_years);
+  CharacterVector r1_indb_times(times);
   CharacterVector r1_indc_values(num_years);
+  CharacterVector r1_indc_times(times);
   
   NumericVector f_inda_topull;
   NumericVector f_indb_topull;
@@ -6312,11 +6328,17 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
   
   // Ann_terms data frame
   NumericVector f2_anna_values(num_years);
+  NumericVector f2_anna_times(times);
   NumericVector f2_annb_values(num_years);
+  NumericVector f2_annb_times(times);
   NumericVector f2_annc_values(num_years);
+  NumericVector f2_annc_times(times);
   NumericVector f1_anna_values(num_years);
+  NumericVector f1_anna_times(times);
   NumericVector f1_annb_values(num_years);
+  NumericVector f1_annb_times(times);
   NumericVector f1_annc_values(num_years);
+  NumericVector f1_annc_times(times);
   
   NumericVector f_anna_topull;
   NumericVector f_annb_topull;
@@ -6638,7 +6660,49 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
   int fannb_limit = static_cast<int>(f_annb_topull.length());
   int fannc_limit = static_cast<int>(f_annc_topull.length());
   
-  for (int i = 0; i < num_years; i++) {
+  // In historical MPMs, an extra first row gives covariate values for time t-1 in the
+  // first projected time
+  if (format < 3 && finda_limit == (times + 1)) {
+    f1_inda_times(0) = f_inda_topull(0);
+    finda_counter = 1;
+  }
+  if (format < 3 && findb_limit == (times + 1)) {
+    f1_indb_times(0) = f_indb_topull(0);
+    findb_counter = 1;
+  }
+  if (format < 3 && findc_limit == (times + 1)) {
+    f1_indc_times(0) = f_indc_topull(0);
+    findc_counter = 1;
+  }
+  if (format < 3 && fanna_limit == (times + 1)) {
+    f1_anna_times(0) = f_anna_topull(0);
+    fanna_counter = 1;
+  }
+  if (format < 3 && fannb_limit == (times + 1)) {
+    f1_annb_times(0) = f_annb_topull(0);
+    fannb_counter = 1;
+  }
+  if (format < 3 && fannc_limit == (times + 1)) {
+    f1_annc_times(0) = f_annc_topull(0);
+    fannc_counter = 1;
+  }
+  String first_inda = modelnone(0);
+  if (format < 3 && rinda_limit == (times + 1)) {
+    first_inda = r_inda_topull(0);
+    rinda_counter = 1;
+  }
+  String first_indb = modelnone(0);
+  if (format < 3 && rindb_limit == (times + 1)) {
+    first_indb = r_indb_topull(0);
+    rindb_counter = 1;
+  }
+  String first_indc = modelnone(0);
+  if (format < 3 && rindc_limit == (times + 1)) {
+    first_indc = r_indc_topull(0);
+    rindc_counter = 1;
+  }
+  
+  for (int i = 0; i < times; i++) {
     if (finda_counter >= finda_limit) finda_counter = 0;
     if (rinda_counter >= rinda_limit) rinda_counter = 0;
     if (findb_counter >= findb_limit) findb_counter = 0;
@@ -6650,33 +6714,33 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
     if (fannb_counter >= fannb_limit) fannb_counter = 0;
     if (fannc_counter >= fannc_limit) fannc_counter = 0;
     
-    f2_inda_values(i) = f_inda_topull(finda_counter);
-    r2_inda_values(i) = r_inda_topull(rinda_counter);
-    f2_indb_values(i) = f_indb_topull(findb_counter);
-    r2_indb_values(i) = r_indb_topull(rindb_counter);
-    f2_indc_values(i) = f_indc_topull(findc_counter);
-    r2_indc_values(i) = r_indc_topull(rindc_counter);
-    
-    f2_anna_values(i) = f_anna_topull(fanna_counter);
-    f2_annb_values(i) = f_annb_topull(fanna_counter);
-    f2_annc_values(i) = f_annc_topull(fanna_counter);
+    f2_inda_times(i) = f_inda_topull(finda_counter);
+    r2_inda_times(i) = r_inda_topull(rinda_counter);
+    f2_indb_times(i) = f_indb_topull(findb_counter);
+    r2_indb_times(i) = r_indb_topull(rindb_counter);
+    f2_indc_times(i) = f_indc_topull(findc_counter);
+    r2_indc_times(i) = r_indc_topull(rindc_counter);
+     
+    f2_anna_times(i) = f_anna_topull(fanna_counter);
+    f2_annb_times(i) = f_annb_topull(fannb_counter);
+    f2_annc_times(i) = f_annc_topull(fannc_counter);
     
     if (i > 0) {
-      f1_inda_values(i) = f2_inda_values(i-1);
-      r1_inda_values(i) = r2_inda_values(i-1);
-      f1_indb_values(i) = f2_indb_values(i-1);
-      r1_indb_values(i) = r2_indb_values(i-1);
-      f1_indc_values(i) = f2_indc_values(i-1);
-      r1_indc_values(i) = r2_indc_values(i-1);
-      
-      f1_anna_values(i) = f2_anna_values(i-1);
-      f1_annb_values(i) = f2_annb_values(i-1);
-      f1_annc_values(i) = f2_annc_values(i-1);
+      f1_inda_times(i) = f2_inda_times(i-1);
+      r1_inda_times(i) = r2_inda_times(i-1);
+      f1_indb_times(i) = f2_indb_times(i-1);
+      r1_indb_times(i) = r2_indb_times(i-1);
+      f1_indc_times(i) = f2_indc_times(i-1);
+      r1_indc_times(i) = r2_indc_times(i-1);
+       
+      f1_anna_times(i) = f2_anna_times(i-1);
+      f1_annb_times(i) = f2_annb_times(i-1);
+      f1_annc_times(i) = f2_annc_times(i-1);
       
     } else {
-      r1_inda_values(i) = modelnone(0);
-      r1_indb_values(i) = modelnone(0);
-      r1_indc_values(i) = modelnone(0);
+      r1_inda_times(i) = first_inda;
+      r1_indb_times(i) = first_indb;
+      r1_indc_times(i) = first_indc;
     }
     
     finda_counter++;
@@ -6691,6 +6755,33 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
     fannc_counter++;
   }
   
+  // Matrix functions look up covariates by monitoring occasion, while the values given
+  // here are for projected times. So, all occasions are given the values of the current
+  // projected time.
+  auto use_covariates = [&](int used_time) {
+    f2_inda_values.fill(f2_inda_times(used_time));
+    f1_inda_values.fill(f1_inda_times(used_time));
+    f2_indb_values.fill(f2_indb_times(used_time));
+    f1_indb_values.fill(f1_indb_times(used_time));
+    f2_indc_values.fill(f2_indc_times(used_time));
+    f1_indc_values.fill(f1_indc_times(used_time));
+    f2_anna_values.fill(f2_anna_times(used_time));
+    f1_anna_values.fill(f1_anna_times(used_time));
+    f2_annb_values.fill(f2_annb_times(used_time));
+    f1_annb_values.fill(f1_annb_times(used_time));
+    f2_annc_values.fill(f2_annc_times(used_time));
+    f1_annc_values.fill(f1_annc_times(used_time));
+    for (int j = 0; j < num_years; j++) {
+      r2_inda_values(j) = r2_inda_times(used_time);
+      r1_inda_values(j) = r1_inda_times(used_time);
+      r2_indb_values(j) = r2_indb_times(used_time);
+      r1_indb_values(j) = r1_indb_times(used_time);
+      r2_indc_values(j) = r2_indc_times(used_time);
+      r1_indc_values(j) = r1_indc_times(used_time);
+    }
+  };
+  use_covariates(0);
+   
   for (int i = 0; i < times; i++) {
     if (year_counter == year_limit) year_counter = 0;
     if (patch_counter == patch_limit) patch_counter = 0;
@@ -7455,6 +7546,7 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
         if (i % 10 == 0) Rcpp::checkUserInterrupt();
         
         yearnumber = years_int(i, rep) - 1;
+        use_covariates(i);
         patchnumber = patches_int(i) - 1;
         
         used_devs = {sur_dev_values(i), obs_dev_values(i), siz_dev_values(i), 
@@ -7686,6 +7778,7 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
           wpopproj.col(i+1) = popproj.col(i+1) / Rvecmat(i+1);
           
           if (repvalue && !dens_vr) { // Currently does not handle den dep repvalue
+            use_covariates(times - (i+1));
             NumericVector second_devs = {sur_dev_values(times - (i+1)),
               obs_dev_values(times - (i+1)), siz_dev_values(times - (i+1)),
               sib_dev_values(times - (i+1)), sic_dev_values(times - (i+1)),
@@ -7780,6 +7873,7 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
         if (i % 25 == 0) Rcpp::checkUserInterrupt();
         
         yearnumber = years_int(i, rep) - 1;
+        use_covariates(i);
         patchnumber = patches_int(i) - 1;
         
         used_devs = {sur_dev_values(i), obs_dev_values(i), siz_dev_values(i),
@@ -7998,6 +8092,7 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
           wpopproj.col(i+1) = popproj.col(i+1) / Rvecmat(i+1);
           
           if (repvalue && !dens_vr) { // Currently does not handle dens dep repvalue
+            use_covariates(times - (i+1));
             NumericVector second_devs = {sur_dev_values(times - (i+1)),
               obs_dev_values(times - (i+1)), siz_dev_values(times - (i+1)),
               sib_dev_values(times - (i+1)), sic_dev_values(times - (i+1)),
@@ -8308,11 +8403,15 @@ void f_projection3_single(List& fin_out, int format, bool prebreeding = true,
 //' @param ind_terms An optional data frame with 3 columns and \code{times} rows
 //' giving the values of individual covariates a, b, and c, respectively, for
 //' each projected time. Unused terms must be set to \code{0} (use of \code{NA}
-//' will produce errors).
+//' will produce errors). In historical projections, an extra first row may be
+//' added to give the values at time \emph{t}-1 in the first projected time,
+//' which are otherwise set to \code{0}.
 //' @param ann_terms An optional data frame with 3 columns and \code{times} rows
 //' giving the values of annual covariates a, b, and c, respectively, for each
 //' projected time. Unused terms must be set to \code{0} (use of \code{NA} will
-//' produce errors).
+//' will produce errors). In historical projections, an extra first row may be
+//' added to give the values at time \emph{t}-1 in the first projected time,
+//' which are otherwise set to \code{0}.
 //' @param dev_terms An optional data frame with 14 columns and \code{times}
 //' rows showing the values of the deviation terms to be added to each linear
 //' vital rate. The column order should be: 1: survival, 2: observation, 3:
@@ -9004,37 +9103,55 @@ inline T expand_years(const T& values, const IntegerVector& year_indices,
 //' (in that order) in historical matrices, or a vector of such values
 //' corresponding to each occasion in the dataset. If matrices are created for
 //' exactly two occasions, then two values are treated as one value per occasion.
-//' Defaults to \code{NULL}. Only used in function-based MPMs.
+//' Numeric vectors may also have one value more than the number of occasions in
+//' the dataset, in which case the first value is used for the year before the
+//' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+//' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param indb Can be a single value to use for individual covariate \code{b}
 //' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 //' (in that order) in historical matrices, or a vector of such values
 //' corresponding to each occasion in the dataset. If matrices are created for
 //' exactly two occasions, then two values are treated as one value per occasion.
-//' Defaults to \code{NULL}. Only used in function-based MPMs.
+//' Numeric vectors may also have one value more than the number of occasions in
+//' the dataset, in which case the first value is used for the year before the
+//' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+//' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param indc Can be a single value to use for individual covariate \code{c}
 //' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 //' (in that order) in historical matrices, or a vector of such values
 //' corresponding to each occasion in the dataset. If matrices are created for
 //' exactly two occasions, then two values are treated as one value per occasion.
-//' Defaults to \code{NULL}. Only used in function-based MPMs.
+//' Numeric vectors may also have one value more than the number of occasions in
+//' the dataset, in which case the first value is used for the year before the
+//' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+//' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param annua Can be a single value to use for annual covariate \code{a}
 //' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 //' (in that order) in historical matrices, or a vector of such values
 //' corresponding to each occasion in the dataset. If matrices are created for
 //' exactly two occasions, then two values are treated as one value per occasion.
-//' Defaults to \code{NULL}. Only used in function-based MPMs.
+//' Numeric vectors may also have one value more than the number of occasions in
+//' the dataset, in which case the first value is used for the year before the
+//' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+//' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param annub Can be a single value to use for annual covariate \code{b}
 //' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 //' (in that order) in historical matrices, or a vector of such values
 //' corresponding to each occasion in the dataset. If matrices are created for
 //' exactly two occasions, then two values are treated as one value per occasion.
-//' Defaults to \code{NULL}. Only used in function-based MPMs.
+//' Numeric vectors may also have one value more than the number of occasions in
+//' the dataset, in which case the first value is used for the year before the
+//' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+//' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param annuc Can be a single value to use for annual covariate \code{c}
 //' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 //' (in that order) in historical matrices, or a vector of such values
 //' corresponding to each occasion in the dataset. If matrices are created for
 //' exactly two occasions, then two values are treated as one value per occasion.
-//' Defaults to \code{NULL}. Only used in used in function-based MPMs.
+//' Numeric vectors may also have one value more than the number of occasions in
+//' the dataset, in which case the first value is used for the year before the
+//' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+//' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 //' @param dev_terms A numeric vector of 2 elements in the case of a Leslie MPM,
 //' and of 14 elements in all other cases. Consists of scalar additions to the
 //' y-intercepts of vital rate linear models used to estimate vital rates in
@@ -12377,7 +12494,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         if (inda_cat_length != 1 && inda_cat_length != 2) {
           if (inda_cat_length != no_mainyears) {
             String eat_my_shorts = "Individual covariate vector a must be empty, or include ";
-            eat_my_shorts += "1, 2, or as many elements as occasions in the dataset.";
+            eat_my_shorts += "1, 2, or as many elements as occasions in the dataset (or 1 more).";
             
             throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
           }
@@ -12589,9 +12706,9 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         bool factor_variable {false};
         
         if (inda_num_length != 1 && inda_num_length != 2) {
-          if (inda_num_length != no_mainyears) {
+          if (inda_num_length != no_mainyears && inda_num_length != (no_mainyears + 1)) {
             String eat_my_shorts = "Individual covariate vector a must be empty, or include ";
-            String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset.";
+            String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset (or 1 more).";
             eat_my_shorts += eat_my_shorts1;
             
             throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -12646,6 +12763,10 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
               
               IntegerVector iac_int = as<IntegerVector>(test_inda);
               if (iac_int.hasAttribute("levels")) {
+                if (inda_num_length > 2 && inda_num_length != no_mainyears) {
+                  throw Rcpp::exception("Categorical individual covariates cannot include an extra first value.",
+                    false);
+                }
                 inda_names = as<StringVector>(iac_int.attr("levels"));
                 inda_cat = as<StringVector>(inda_input);
                 factor_variable = true;
@@ -12661,17 +12782,28 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         if (!factor_variable) {
           inda_names = {"0"};
           
+          // An extra first value gives time t-1 for the first occasion
+          double inda_first {0.0};
+          bool inda_extra {inda_num_length > 2 && inda_num_length == (no_mainyears + 1)};
+          
+          if (inda_extra) {
+            inda_first = inda_num(0);
+            NumericVector inda_num_later = inda_num[Rcpp::seq(1, no_mainyears)];
+            inda_num = inda_num_later;
+            inda_num_length = no_mainyears;
+          }
+          
           if (inda_num_length == 1) {
             f1_inda_num = rep(inda_num(0), no_mainyears); 
             f2_inda_num = rep(inda_num(0), no_mainyears);
             
-          } else if (inda_num_length == 2 && no_years != 2) {
+          } else if (inda_num_length == 2 && no_years != 2 && !inda_extra) {
             f1_inda_num = rep(inda_num(0), no_mainyears);
             f2_inda_num = rep(inda_num(1), no_mainyears);
             
           } else {
             NumericVector sub_f1(inda_num_length);
-            sub_f1(0) = 0;
+            sub_f1(0) = inda_first;
             
             for (int i = 0; i < (inda_num_length - 1); i++) {
               sub_f1(i + 1) = inda_num(i);
@@ -12758,7 +12890,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       if (inda_cat_length != 1 && inda_cat_length != 2) {
         if (inda_cat_length != no_mainyears) {
           String eat_my_shorts = "Individual covariate vector a must be empty, or include ";
-          String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset.";
+          String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset (or 1 more).";
           eat_my_shorts += eat_my_shorts1;
           
           throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -13041,7 +13173,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         if (indb_cat_length != 1 && indb_cat_length != 2) {
           if (indb_cat_length != no_mainyears) {
             String eat_my_shorts = "Individual covariate vector b must be empty, or include ";
-            eat_my_shorts += "1, 2, or as many elements as occasions in the dataset.";
+            eat_my_shorts += "1, 2, or as many elements as occasions in the dataset (or 1 more).";
             
             throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
           }
@@ -13253,9 +13385,9 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         bool factor_variable {false};
         
         if (indb_num_length != 1 && indb_num_length != 2) {
-          if (indb_num_length != no_mainyears) {
+          if (indb_num_length != no_mainyears && indb_num_length != (no_mainyears + 1)) {
             String eat_my_shorts = "Individual covariate vector b must be empty, or include ";
-            String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset.";
+            String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset (or 1 more).";
             eat_my_shorts += eat_my_shorts1;
             
             throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -13310,6 +13442,10 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
               
               IntegerVector iac_int = as<IntegerVector>(test_indb);
               if (iac_int.hasAttribute("levels")) {
+                if (indb_num_length > 2 && indb_num_length != no_mainyears) {
+                  throw Rcpp::exception("Categorical individual covariates cannot include an extra first value.",
+                    false);
+                }
                 indb_names = as<StringVector>(iac_int.attr("levels"));
                 indb_cat = as<StringVector>(indb_input);
                 factor_variable = true;
@@ -13325,17 +13461,27 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         if (!factor_variable) {
           indb_names = {"0"};
           
+          // An extra first value gives time t-1 for the first occasion
+          double indb_first {0.0};
+          bool indb_extra {indb_num_length > 2 && indb_num_length == (no_mainyears + 1)};
+          if (indb_extra) {
+            indb_first = indb_num(0);
+            NumericVector indb_num_later = indb_num[Rcpp::seq(1, no_mainyears)];
+            indb_num = indb_num_later;
+            indb_num_length = no_mainyears;
+          }
+          
           if (indb_num_length == 1) {
             f1_indb_num = rep(indb_num(0), no_mainyears); 
             f2_indb_num = rep(indb_num(0), no_mainyears);
             
-          } else if (indb_num_length == 2 && no_years != 2) {
+          } else if (indb_num_length == 2 && no_years != 2 && !indb_extra) {
             f1_indb_num = rep(indb_num(0), no_mainyears);
             f2_indb_num = rep(indb_num(1), no_mainyears);
             
           } else {
             NumericVector sub_f1(indb_num_length);
-            sub_f1(0) = 0;
+            sub_f1(0) = indb_first;
             
             for (int i = 0; i < (indb_num_length - 1); i++) {
               sub_f1(i + 1) = indb_num(i);
@@ -13422,7 +13568,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       if (indb_cat_length != 1 && indb_cat_length != 2) {
         if (indb_cat_length != no_mainyears) {
           String eat_my_shorts = "Individual covariate vector b must be empty, or include ";
-          String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset.";
+          String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset (or 1 more).";
           eat_my_shorts += eat_my_shorts1;
           
           throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -13702,7 +13848,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         if (indc_cat_length != 1 && indc_cat_length != 2) {
           if (indc_cat_length != no_mainyears) {
             String eat_my_shorts = "Individual covariate vector c must be empty, or include ";
-            eat_my_shorts += "1, 2, or as many elements as occasions in the dataset.";
+            eat_my_shorts += "1, 2, or as many elements as occasions in the dataset (or 1 more).";
             
             throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
           }
@@ -13914,9 +14060,9 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         bool factor_variable {false};
         
         if (indc_num_length != 1 && indc_num_length != 2) {
-          if (indc_num_length != no_mainyears) {
+          if (indc_num_length != no_mainyears && indc_num_length != (no_mainyears + 1)) {
             String eat_my_shorts = "Individual covariate vector c must be empty, or include ";
-            String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset.";
+            String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset (or 1 more).";
             eat_my_shorts += eat_my_shorts1;
             
             throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -13971,6 +14117,11 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
               
               IntegerVector iac_int = as<IntegerVector>(test_indc);
               if (iac_int.hasAttribute("levels")) {
+                if (indc_num_length > 2 && indc_num_length != no_mainyears) {
+                  throw Rcpp::exception("Categorical individual covariates cannot include an extra first value.",
+                    false);
+                }
+                
                 indc_names = as<StringVector>(iac_int.attr("levels"));
                 indc_cat = as<StringVector>(indc_input);
                 factor_variable = true;
@@ -13986,17 +14137,27 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
         if (!factor_variable) {
           indc_names = {"0"};
           
+          // An extra first value gives time t-1 for the first occasion
+          double indc_first {0.0};
+          bool indc_extra {indc_num_length > 2 && indc_num_length == (no_mainyears + 1)};
+          if (indc_extra) {
+            indc_first = indc_num(0);
+            NumericVector indc_num_later = indc_num[Rcpp::seq(1, no_mainyears)];
+            indc_num = indc_num_later;
+            indc_num_length = no_mainyears;
+          }
+          
           if (indc_num_length == 1) {
             f1_indc_num = rep(indc_num(0), no_mainyears); 
             f2_indc_num = rep(indc_num(0), no_mainyears);
             
-          } else if (indc_num_length == 2 && no_years != 2) {
+          } else if (indc_num_length == 2 && no_years != 2 && !indc_extra) {
             f1_indc_num = rep(indc_num(0), no_mainyears);
             f2_indc_num = rep(indc_num(1), no_mainyears);
             
           } else {
             NumericVector sub_f1(indc_num_length);
-            sub_f1(0) = 0;
+            sub_f1(0) = indc_first;
             
             for (int i = 0; i < (indc_num_length - 1); i++) {
               sub_f1(i + 1) = indc_num(i);
@@ -14083,7 +14244,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       if (indc_cat_length != 1 && indc_cat_length != 2) {
         if (indc_cat_length != no_mainyears) {
           String eat_my_shorts = "Individual covariate vector c must be empty, or include ";
-          String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset.";
+          String eat_my_shorts1 = "1, 2, or as many elements as occasions in the dataset (or 1 more).";
           eat_my_shorts += eat_my_shorts1;
           
           throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -14344,7 +14505,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
     // Fixed covariate
     if (is<StringVector>(annua_input)) {
       String eat_my_shorts = "Annual covariate vector a must be empty, or include ";
-      eat_my_shorts += "1, 2, or as many numbers as occasions in the dataset.";
+      eat_my_shorts += "1, 2, or as many numbers as occasions in the dataset (or 1 more).";
       
       throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
       
@@ -14354,9 +14515,9 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       int annua_num_length = static_cast<int>(annua_num.length());
       
       if (annua_num_length != 1 && annua_num_length != 2) {
-        if (annua_num_length != no_mainyears) {
+        if (annua_num_length != no_mainyears && annua_num_length != (no_mainyears + 1)) {
           String eat_my_shorts = "Annual covariate vector a must be empty, or include ";
-          String eat_my_shorts1 = "1, 2, or as many numbers as occasions in the dataset.";
+          String eat_my_shorts1 = "1, 2, or as many numbers as occasions in the dataset (or 1 more).";
           eat_my_shorts += eat_my_shorts1;
           
           throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -14366,17 +14527,27 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       StringVector mainparams = as<StringVector>(paramnames_["mainparams"]);
       StringVector modelparams = as<StringVector>(paramnames_["modelparams"]);
       
+      // An extra first value gives time t-1 for the first occasion
+      double annua_first {0.0};
+      bool annua_extra {annua_num_length > 2 && annua_num_length == (no_mainyears + 1)};
+      if (annua_extra) {
+        annua_first = annua_num(0);
+        NumericVector annua_num_later = annua_num[Rcpp::seq(1, no_mainyears)];
+        annua_num = annua_num_later;
+        annua_num_length = no_mainyears;
+      }
+      
       if (annua_num_length == 1) {
         f1_annua_num = rep(annua_num(0), no_mainyears); 
         f2_annua_num = rep(annua_num(0), no_mainyears);
         
-      } else if (annua_num_length == 2 && no_years != 2) {
+      } else if (annua_num_length == 2 && no_years != 2 && !annua_extra) {
         f1_annua_num = rep(annua_num(0), no_mainyears);
         f2_annua_num = rep(annua_num(1), no_mainyears);
         
       } else {
         NumericVector sub_f1(annua_num_length);
-        sub_f1(0) = 0;
+        sub_f1(0) = annua_first;
         
         for (int i = 0; i < (annua_num_length - 1); i++) {
           sub_f1(i + 1) = annua_num(i);
@@ -14414,7 +14585,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
     // Fixed covariate
     if (is<StringVector>(annub_input)) {
       String eat_my_shorts = "Annual covariate vector b must be empty, or include ";
-      eat_my_shorts += "1, 2, or as many numbers as occasions in the dataset.";
+      eat_my_shorts += "1, 2, or as many numbers as occasions in the dataset (or 1 more).";
       
       throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
       
@@ -14424,9 +14595,9 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       int annub_num_length = static_cast<int>(annub_num.length());
       
       if (annub_num_length != 1 && annub_num_length != 2) {
-        if (annub_num_length != no_mainyears) {
+        if (annub_num_length != no_mainyears && annub_num_length != (no_mainyears + 1)) {
           String eat_my_shorts = "Annual covariate vector b must be empty, or include ";
-          String eat_my_shorts1 = "1, 2, or as many numbers as occasions in the dataset.";
+          String eat_my_shorts1 = "1, 2, or as many numbers as occasions in the dataset (or 1 more).";
           eat_my_shorts += eat_my_shorts1;
           
           throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -14436,17 +14607,27 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       StringVector mainparams = as<StringVector>(paramnames_["mainparams"]);
       StringVector modelparams = as<StringVector>(paramnames_["modelparams"]);
       
+      // An extra first value gives time t-1 for the first occasion
+      double annub_first {0.0};
+      bool annub_extra {annub_num_length > 2 && annub_num_length == (no_mainyears + 1)};
+      if (annub_extra) {
+        annub_first = annub_num(0);
+        NumericVector annub_num_later = annub_num[Rcpp::seq(1, no_mainyears)];
+        annub_num = annub_num_later;
+        annub_num_length = no_mainyears;
+      }
+      
       if (annub_num_length == 1) {
         f1_annub_num = rep(annub_num(0), no_mainyears); 
         f2_annub_num = rep(annub_num(0), no_mainyears);
         
-      } else if (annub_num_length == 2 && no_years != 2) {
+      } else if (annub_num_length == 2 && no_years != 2 && !annub_extra) {
         f1_annub_num = rep(annub_num(0), no_mainyears);
         f2_annub_num = rep(annub_num(1), no_mainyears);
         
       } else {
         NumericVector sub_f1(annub_num_length);
-        sub_f1(0) = 0;
+        sub_f1(0) = annub_first;
         
         for (int i = 0; i < (annub_num_length - 1); i++) {
           sub_f1(i + 1) = annub_num(i);
@@ -14484,7 +14665,7 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
     // Fixed covariate
     if (is<StringVector>(annuc_input)) {
       String eat_my_shorts = "Annual covariate vector c must be empty, or include ";
-      eat_my_shorts += "1, 2, or as many numbers as occasions in the dataset.";
+      eat_my_shorts += "1, 2, or as many numbers as occasions in the dataset (or 1 more).";
       
       throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
       
@@ -14494,9 +14675,9 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       int annuc_num_length = static_cast<int>(annuc_num.length());
       
       if (annuc_num_length != 1 && annuc_num_length != 2) {
-        if (annuc_num_length != no_mainyears) {
+        if (annuc_num_length != no_mainyears && annuc_num_length != (no_mainyears + 1)) {
           String eat_my_shorts = "Annual covariate vector c must be empty, or include ";
-          String eat_my_shorts1 = "1, 2, or as many numbers as occasions in the dataset.";
+          String eat_my_shorts1 = "1, 2, or as many numbers as occasions in the dataset (or 1 more).";
           eat_my_shorts += eat_my_shorts1;
           
           throw Rcpp::exception(eat_my_shorts.get_cstring(), false);
@@ -14506,17 +14687,27 @@ Rcpp::List mpm_create(bool historical = false, bool stage = true, bool age = fal
       StringVector mainparams = as<StringVector>(paramnames_["mainparams"]);
       StringVector modelparams = as<StringVector>(paramnames_["modelparams"]);
       
+      // An extra first value gives time t-1 for the first occasion
+      double annuc_first {0.0};
+      bool annuc_extra {annuc_num_length > 2 && annuc_num_length == (no_mainyears + 1)};
+      if (annuc_extra) {
+        annuc_first = annuc_num(0);
+        NumericVector annuc_num_later = annuc_num[Rcpp::seq(1, no_mainyears)];
+        annuc_num = annuc_num_later;
+        annuc_num_length = no_mainyears;
+      }
+      
       if (annuc_num_length == 1) {
         f1_annuc_num = rep(annuc_num(0), no_mainyears); 
         f2_annuc_num = rep(annuc_num(0), no_mainyears);
         
-      } else if (annuc_num_length == 2 && no_years != 2) {
+      } else if (annuc_num_length == 2 && no_years != 2 && !annuc_extra) {
         f1_annuc_num = rep(annuc_num(0), no_mainyears);
         f2_annuc_num = rep(annuc_num(1), no_mainyears);
         
       } else {
         NumericVector sub_f1(annuc_num_length);
-        sub_f1(0) = 0;
+        sub_f1(0) = annuc_first;
         
         for (int i = 0; i < (annuc_num_length - 1); i++) {
           sub_f1(i + 1) = annuc_num(i);

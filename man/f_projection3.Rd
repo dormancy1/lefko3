@@ -243,12 +243,16 @@ such numeric values. Defaults to \code{NA}.}
 \item{ind_terms}{An optional data frame with 3 columns and \code{times} rows
 giving the values of individual covariates a, b, and c, respectively, for
 each projected time. Unused terms must be set to \code{0} (use of \code{NA}
-will produce errors).}
+will produce errors). In historical projections, an extra first row may be
+added to give the values at time \emph{t}-1 in the first projected time,
+which are otherwise set to \code{0}.}
 
 \item{ann_terms}{An optional data frame with 3 columns and \code{times} rows
 giving the values of annual covariates a, b, and c, respectively, for each
 projected time. Unused terms must be set to \code{0} (use of \code{NA} will
-produce errors).}
+will produce errors). In historical projections, an extra first row may be
+added to give the values at time \emph{t}-1 in the first projected time,
+which are otherwise set to \code{0}.}
 
 \item{dev_terms}{An optional data frame with 14 columns and \code{times}
 rows showing the values of the deviation terms to be added to each linear

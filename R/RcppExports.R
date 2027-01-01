@@ -2071,11 +2071,15 @@ NULL
 #' @param ind_terms An optional data frame with 3 columns and \code{times} rows
 #' giving the values of individual covariates a, b, and c, respectively, for
 #' each projected time. Unused terms must be set to \code{0} (use of \code{NA}
-#' will produce errors).
+#' will produce errors). In historical projections, an extra first row may be
+#' added to give the values at time \emph{t}-1 in the first projected time,
+#' which are otherwise set to \code{0}.
 #' @param ann_terms An optional data frame with 3 columns and \code{times} rows
 #' giving the values of annual covariates a, b, and c, respectively, for each
 #' projected time. Unused terms must be set to \code{0} (use of \code{NA} will
-#' produce errors).
+#' produce errors). In historical projections, an extra first row may be added
+#' to give the values at time \emph{t}-1 in the first projected time, which are
+#' otherwise set to \code{0}.
 #' @param dev_terms An optional data frame with 14 columns and \code{times}
 #' rows showing the values of the deviation terms to be added to each linear
 #' vital rate. The column order should be: 1: survival, 2: observation, 3:
@@ -2598,11 +2602,15 @@ NULL
 #' @param ind_terms An optional data frame with 3 columns and \code{times} rows
 #' giving the values of individual covariates a, b, and c, respectively, for
 #' each projected time. Unused terms must be set to \code{0} (use of \code{NA}
-#' will produce errors).
+#' will produce errors). In historical projections, an extra first row may be
+#' added to give the values at time \emph{t}-1 in the first projected time,
+#' which are otherwise set to \code{0}.
 #' @param ann_terms An optional data frame with 3 columns and \code{times} rows
 #' giving the values of annual covariates a, b, and c, respectively, for each
 #' projected time. Unused terms must be set to \code{0} (use of \code{NA} will
-#' produce errors).
+#' will produce errors). In historical projections, an extra first row may be
+#' added to give the values at time \emph{t}-1 in the first projected time,
+#' which are otherwise set to \code{0}.
 #' @param dev_terms An optional data frame with 14 columns and \code{times}
 #' rows showing the values of the deviation terms to be added to each linear
 #' vital rate. The column order should be: 1: survival, 2: observation, 3:
@@ -3120,37 +3128,55 @@ f_projection3 <- function(format, prebreeding = TRUE, start_age = NA_integer_, l
 #' (in that order) in historical matrices, or a vector of such values
 #' corresponding to each occasion in the dataset. If matrices are created for
 #' exactly two occasions, then two values are treated as one value per occasion.
-#' Defaults to \code{NULL}. Only used in function-based MPMs.
+#' Numeric vectors may also have one value more than the number of occasions in
+#' the dataset, in which case the first value is used for the year before the
+#' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+#' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 #' @param indb Can be a single value to use for individual covariate \code{b}
 #' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 #' (in that order) in historical matrices, or a vector of such values
 #' corresponding to each occasion in the dataset. If matrices are created for
 #' exactly two occasions, then two values are treated as one value per occasion.
-#' Defaults to \code{NULL}. Only used in function-based MPMs.
+#' Numeric vectors may also have one value more than the number of occasions in
+#' the dataset, in which case the first value is used for the year before the
+#' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+#' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 #' @param indc Can be a single value to use for individual covariate \code{c}
 #' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 #' (in that order) in historical matrices, or a vector of such values
 #' corresponding to each occasion in the dataset. If matrices are created for
 #' exactly two occasions, then two values are treated as one value per occasion.
-#' Defaults to \code{NULL}. Only used in function-based MPMs.
+#' Numeric vectors may also have one value more than the number of occasions in
+#' the dataset, in which case the first value is used for the year before the
+#' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+#' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 #' @param annua Can be a single value to use for annual covariate \code{a}
 #' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 #' (in that order) in historical matrices, or a vector of such values
 #' corresponding to each occasion in the dataset. If matrices are created for
 #' exactly two occasions, then two values are treated as one value per occasion.
-#' Defaults to \code{NULL}. Only used in function-based MPMs.
+#' Numeric vectors may also have one value more than the number of occasions in
+#' the dataset, in which case the first value is used for the year before the
+#' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+#' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 #' @param annub Can be a single value to use for annual covariate \code{b}
 #' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 #' (in that order) in historical matrices, or a vector of such values
 #' corresponding to each occasion in the dataset. If matrices are created for
 #' exactly two occasions, then two values are treated as one value per occasion.
-#' Defaults to \code{NULL}. Only used in function-based MPMs.
+#' Numeric vectors may also have one value more than the number of occasions in
+#' the dataset, in which case the first value is used for the year before the
+#' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+#' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 #' @param annuc Can be a single value to use for annual covariate \code{c}
 #' in all matrices, a pair of values to use for times \emph{t}-1 and \emph{t}
 #' (in that order) in historical matrices, or a vector of such values
 #' corresponding to each occasion in the dataset. If matrices are created for
 #' exactly two occasions, then two values are treated as one value per occasion.
-#' Defaults to \code{NULL}. Only used in used in function-based MPMs.
+#' Numeric vectors may also have one value more than the number of occasions in
+#' the dataset, in which case the first value is used for the year before the
+#' first occasion (time \emph{t}-1 in the first matrix, which is otherwise set
+#' to \code{0}). Defaults to \code{NULL}. Only used in function-based MPMs.
 #' @param dev_terms A numeric vector of 2 elements in the case of a Leslie MPM,
 #' and of 14 elements in all other cases. Consists of scalar additions to the
 #' y-intercepts of vital rate linear models used to estimate vital rates in

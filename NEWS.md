@@ -1,6 +1,20 @@
 # lefko3 7.0.1 (2027-XX-XX)
 
+## USER VISIBLE CHANGES
+
+* Arguments inda, indb, indc, annua, annub, and annuc in function-based MPM
+  functions now accept numeric vectors with one value more than the number of
+  occasions in the dataset. The first value is then used for the year before the
+  first occasion, which is otherwise set to 0. An extra first row can be added to
+  ind_terms and ann_terms in historical projections with f_projection3() for the
+  same purpose.
+
 ## BUG FIXES
+
+* Function f_projection3() now uses the values in ind_terms and ann_terms in order
+  of projected time, as documented. Previously, values were matched to the
+  monitoring occasion used in each projected time, so projections longer than the
+  dataset reused the first values, and values for later times were ignored.
 
 * Coefficients that could not be estimated (given as NA) in vital rate models are
   now treated as 0 in function-based MPMs and projections, as in function
