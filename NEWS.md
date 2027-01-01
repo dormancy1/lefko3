@@ -1,3 +1,12 @@
+# lefko3 7.0.1 (2027-XX-XX)
+
+## BUG FIXES
+
+* Coefficients that could not be estimated (given as NA) in vital rate models are
+  now treated as 0 in function-based MPMs and projections, as in function
+  predict(). Previously, such terms in lm and glm models led to matrices filled
+  with NaN.
+
 # lefko3 7.0.0 (2026-12-30)
 
 ## NEW FEATURES

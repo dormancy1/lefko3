@@ -165,3 +165,27 @@ test_that("zero-inflation is used if any binomial term is not zero", {
   v$year_frame$fec_zi <- c(0.5, -0.5)
   expect_equal(zi_ratio(v), rep(1 - plogis(0.5), 5), ignore_attr = TRUE)
 })
+
+test_that("coefficients that could not be estimated are treated as 0", {
+  x <- group_models(0:2)
+  x$pm$modelparams[x$pm$mainparams == "repst2"] <- "repstatus2"
+  y <- x
+  
+  # All fecundity data is from reproductive plants, and size1added is set to twice
+  # size2added, so neither term can be estimated
+  y$fec <- glm(feca2 ~ size2added + repstatus2, family = "poisson",
+    data = subset(x$data, repstatus2 == 1))
+  y$data$size1added <- 2 * y$data$size2added
+  y$size <- lm(size3added ~ size2added + as.factor(group2) + as.factor(year2) +
+      size1added, data = subset(y$data, alive3 == 1 & obsstatus3 == 1))
+  expect_true(anyNA(coef(y$fec)))
+  expect_true(anyNA(coef(y$size)))
+  
+  m1 <- group_mpm(x)
+  m2 <- group_mpm(y)
+  for (i in c("A", "U", "F")) {
+    expect_true(all(is.finite(as.matrix(m2[[i]][[1]]))))
+    expect_equal(lapply(m2[[i]], as.matrix), lapply(m1[[i]], as.matrix))
+  }
+  expect_gt(sum(m1$F[[1]]), 0)
+})

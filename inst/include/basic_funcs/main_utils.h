@@ -4312,6 +4312,19 @@ namespace LefkoUtils {
       fixed_zi_slopes = {0.0};
     }
     
+    // Coefficients that could not be estimated are NA in fitted models, and must be
+    // treated as 0, as in R's predict()
+    if (object.isS4() || (is<List>(object) && !nodata)) {
+      fixed_slopes = clone(fixed_slopes);
+      fixed_zi_slopes = clone(fixed_zi_slopes);
+      for (int i = 0; i < fixed_slopes.length(); i++) {
+        if (NumericVector::is_na(fixed_slopes(i))) fixed_slopes(i) = 0.0;
+      }
+      for (int i = 0; i < fixed_zi_slopes.length(); i++) {
+        if (NumericVector::is_na(fixed_zi_slopes(i))) fixed_zi_slopes(i) = 0.0;
+      }
+    }
+    
     CharacterVector modelparam_names = paramnames["modelparams"];
     int pmnames_length = static_cast<int>(modelparam_names.length());
     
